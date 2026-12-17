@@ -12,11 +12,12 @@ import (
 )
 
 type Config struct {
-	HTTPAddr      string
-	DatabaseURL   string
-	LogLevel      string
-	JWTSeed       []byte // 32-byte Ed25519 seed
-	PublicBaseURL string
+	HTTPAddr       string
+	DatabaseURL    string
+	LogLevel       string
+	JWTSeed        []byte // 32-byte Ed25519 seed
+	PublicBaseURL  string
+	TrustedProxies []string // CIDRs allowed to set X-Forwarded-For (D-6)
 }
 
 func Load() (Config, error) {
@@ -25,6 +26,13 @@ func Load() (Config, error) {
 		DatabaseURL:   os.Getenv("DATABASE_URL"),
 		LogLevel:      strings.ToLower(env("LOG_LEVEL", "info")),
 		PublicBaseURL: strings.TrimRight(env("PUBLIC_BASE_URL", "http://localhost:8080"), "/"),
+	}
+	if raw := strings.TrimSpace(os.Getenv("TRUSTED_PROXIES")); raw != "" {
+		for _, part := range strings.Split(raw, ",") {
+			if p := strings.TrimSpace(part); p != "" {
+				c.TrustedProxies = append(c.TrustedProxies, p)
+			}
+		}
 	}
 	if c.DatabaseURL == "" {
 		return c, errors.New("config: DATABASE_URL is required")

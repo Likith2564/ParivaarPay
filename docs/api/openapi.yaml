@@ -1,0 +1,1446 @@
+openapi: 3.0.3
+info:
+  title: ParivaarPay Backend API
+  version: 1.0.0-draft
+  description: |
+    Family-approved UPI payment app backend (docs/BACKEND.md, docs/PRODUCT.md).
+    Money is always integer paise; field names ending in `Paise` are `int64`.
+    All errors use `application/problem+json` with a stable `code`.
+    This draft covers M1a (devices, auth, families, invites, members, admin PIN,
+    admin transfer, recovery, shops, audit). Request/risk/safety endpoints are
+    added in M1b.
+  license:
+    name: Proprietary
+servers:
+  - url: http://localhost:8080
+    description: Local development
+tags:
+  - name: health
+  - name: auth
+  - name: family
+  - name: members
+  - name: admin
+  - name: shops
+  - name: audit
+paths:
+  /healthz:
+    get:
+      tags: [health]
+      operationId: healthz
+      summary: Liveness probe (no database access)
+      security: []
+      responses:
+        "200":
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+  /readyz:
+    get:
+      tags: [health]
+      operationId: readyz
+      summary: Readiness probe (database ping)
+      security: []
+      responses:
+        "200":
+          description: Database reachable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [ready]
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /v1/devices:
+    post:
+      tags: [auth]
+      operationId: registerDevice
+      summary: Register a device public key (D-1, D-6)
+      description: |
+        Accepts a base64 65-byte raw uncompressed P-256 point or base64 DER
+        SPKI public key. Duplicate registration returns the existing device id
+        with 200; a banned device returns 403 DEVICE_REVOKED.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterDeviceRequest"
+      responses:
+        "201":
+          description: Device registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceRegistration"
+        "200":
+          description: Existing device for the same public key (idempotent)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceRegistration"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/auth/challenge:
+    post:
+      tags: [auth]
+      operationId: createChallenge
+      summary: Issue a one-time signing challenge (D-2, D-6)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceId]
+              properties:
+                deviceId:
+                  type: string
+                  format: uuid
+      responses:
+        "200":
+          description: Challenge nonce (32 random bytes, base64url)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChallengeResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/auth/token:
+    post:
+      tags: [auth]
+      operationId: exchangeToken
+      summary: Verify challenge signature and issue token pair (D-2, D-6)
+      description: |
+        Signature is base64 ASN.1 DER ECDSA over SHA-256 of
+        `<nonce>.<deviceId>` using the registered P-256 key.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceId, nonce, signature]
+              properties:
+                deviceId:
+                  type: string
+                  format: uuid
+                nonce:
+                  type: string
+                signature:
+                  type: string
+                  description: Base64 ASN.1 DER ECDSA signature
+      responses:
+        "200":
+          description: Fresh access and refresh tokens
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPair"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refreshTokens
+      summary: Rotate a refresh token (D-2, D-4, D-6)
+      description: |
+        Within the 60 s grace window a retry of a just-rotated token returns the
+        same replacement pair. Reuse outside grace revokes the device and
+        returns 401 TOKEN_REUSED.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+      responses:
+        "200":
+          description: Rotated token pair
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPair"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/auth/recovery:
+    post:
+      tags: [auth, admin]
+      operationId: requestRecovery
+      summary: Request admin recovery with the recovery code (D-11)
+      description: |
+        Submitted by a new device (authenticated, pre-membership or member).
+        Creates a PENDING recovery with a 24 h cool-down.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recoveryCode]
+              properties:
+                familyId:
+                  type: string
+                  format: uuid
+                  description: Optional if the code alone resolves the family
+                recoveryCode:
+                  type: string
+                  description: Crockford base32 recovery code (20-24 chars, separators ignored)
+      responses:
+        "201":
+          description: Pending recovery created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/auth/recovery/{id}/cancel:
+    post:
+      tags: [admin, auth]
+      operationId: cancelRecovery
+      summary: Cancel a pending recovery (current admin, during cool-down)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "204":
+          description: Recovery cancelled
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/families:
+    post:
+      tags: [family]
+      operationId: createFamily
+      summary: Create a family with this device as ADMIN (D-14)
+      description: Returns the recovery code once; only its Argon2id hash is stored.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName, adminName, adminPin]
+              properties:
+                displayName:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                adminName:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                adminPin:
+                  type: string
+                  pattern: "^\\d{4,6}$"
+                locale:
+                  type: string
+                  default: en
+      responses:
+        "201":
+          description: Family created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateFamilyResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/families/me:
+    get:
+      tags: [family]
+      operationId: getFamily
+      summary: Get the caller's family, rules, members and pending admin lifecycle
+      description: |
+        Active and pending-confirmation members may read this. Pending transfer
+        and pending recovery are included only for ADMIN.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Family view
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FamilyView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/families/me/rules:
+    patch:
+      tags: [family, admin]
+      operationId: updateRules
+      summary: Update family rules (ADMIN, ACTIVE)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                maxAmountPaise:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                cosignThresholdPaise:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                  nullable: true
+                codeWordHint:
+                  type: string
+                  nullable: true
+                  maxLength: 100
+      responses:
+        "200":
+          description: Updated rules
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rules"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/families/me/admin-transfer:
+    post:
+      tags: [admin]
+      operationId: requestAdminTransfer
+      summary: Request a 24 h admin transfer to an ACTIVE APPROVER (D-16)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [toMemberId]
+              properties:
+                toMemberId:
+                  type: string
+                  format: uuid
+      responses:
+        "201":
+          description: Pending transfer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTransferView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/families/me/admin-transfer/cancel:
+    post:
+      tags: [admin]
+      operationId: cancelAdminTransfer
+      summary: Cancel the pending admin transfer
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Transfer cancelled
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/families/me/delete:
+    post:
+      tags: [admin, family]
+      operationId: deleteFamily
+      summary: Hard-delete the family (ADMIN + recovery code confirm)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recoveryCode]
+              properties:
+                recoveryCode:
+                  type: string
+      responses:
+        "204":
+          description: Family and family-owned rows deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/invites:
+    post:
+      tags: [family, admin]
+      operationId: createInvite
+      summary: Create a single-use 24 h invite (D-15, D-5)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role:
+                  type: string
+                  enum: [APPROVER, PROTECTED]
+      responses:
+        "201":
+          description: Invite created (or replayed)
+          headers:
+            Idempotent-Replay:
+              $ref: "#/components/headers/IdempotentReplay"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/invites/{token}/redeem:
+    post:
+      tags: [family]
+      operationId: redeemInvite
+      summary: Redeem an invite as a PENDING_CONFIRMATION member (D-15, D-5)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName]
+              properties:
+                displayName:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                locale:
+                  type: string
+                  default: en
+      responses:
+        "201":
+          description: Member created pending confirmation (or replay)
+          headers:
+            Idempotent-Replay:
+              $ref: "#/components/headers/IdempotentReplay"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RedeemResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/InviteExpired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/members/{id}:
+    patch:
+      tags: [members]
+      operationId: updateMember
+      summary: Update displayName/locale (ADMIN any member; member self)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                locale:
+                  type: string
+      responses:
+        "200":
+          description: Updated member
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+    delete:
+      tags: [members]
+      operationId: removeMember
+      summary: Remove a member or self-leave (ADMIN rules, D-4)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "204":
+          description: Member removed
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/members/{id}/confirm:
+    post:
+      tags: [members, admin]
+      operationId: confirmMember
+      summary: Activate a PENDING_CONFIRMATION member (ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Member activated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/members/{id}/verify-admin-pin:
+    post:
+      tags: [admin]
+      operationId: verifyAdminPin
+      summary: Verify the admin PIN and issue a single-use unlock token (D-11)
+      description: |
+        5 consecutive failures lock the family admin PIN for 15 minutes
+        (423 ADMIN_PIN_LOCKED with Retry-After). Success returns a 5 min
+        unlock JWT consumed once by sensitive actions.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pin]
+              properties:
+                pin:
+                  type: string
+                  pattern: "^\\d{4,6}$"
+      responses:
+        "200":
+          description: Unlock token issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnlockResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "423":
+          $ref: "#/components/responses/PinLocked"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/shops:
+    get:
+      tags: [shops]
+      operationId: listShops
+      summary: List saved shops (any ACTIVE family member)
+      description: |
+        If `forMemberId` is supplied, lists shops saved for that member in the
+        caller's family; otherwise lists shops for the caller's family. Photos
+        are local-only on device in v1 (D-18).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: forMemberId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Saved shops
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [shops]
+                properties:
+                  shops:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Shop"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+    post:
+      tags: [shops, admin]
+      operationId: createShop
+      summary: Save a shop VPA for a family member (ADMIN)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [forMemberId, vpa]
+              properties:
+                forMemberId:
+                  type: string
+                  format: uuid
+                vpa:
+                  type: string
+                payeeName:
+                  type: string
+                  nullable: true
+                localLabel:
+                  type: string
+                  nullable: true
+                isMerchant:
+                  type: boolean
+                  nullable: true
+      responses:
+        "201":
+          description: Shop created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Shop"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/shops/{id}:
+    patch:
+      tags: [shops, admin]
+      operationId: updateShop
+      summary: Update a saved shop (ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                vpa:
+                  type: string
+                payeeName:
+                  type: string
+                  nullable: true
+                localLabel:
+                  type: string
+                  nullable: true
+                isMerchant:
+                  type: boolean
+                  nullable: true
+      responses:
+        "200":
+          description: Updated shop
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Shop"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+    delete:
+      tags: [shops, admin]
+      operationId: deleteShop
+      summary: Delete a saved shop (ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "204":
+          description: Shop deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/audit:
+    get:
+      tags: [audit, admin]
+      operationId: listAudit
+      summary: List family audit log entries (ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: Exclusive upper bound on audit entry id (from nextCursor)
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: Audit page in descending id order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries, nextCursor]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AuditEntry"
+                  nextCursor:
+                    type: integer
+                    format: int64
+                    nullable: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access JWT (EdDSA, 15 min, aud=parivaarpay-api)
+  headers:
+    IdempotentReplay:
+      description: Present and true when a stored idempotent response is replayed
+      schema:
+        type: string
+        enum: ["true"]
+    RetryAfter:
+      description: Seconds to wait before retrying
+      schema:
+        type: integer
+        minimum: 1
+  parameters:
+    IdPath:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Client-generated idempotency key (D-5); missing -> 400 IDEMPOTENCY_KEY_REQUIRED
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+  responses:
+    BadRequest:
+      description: Validation failed or malformed request
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: about:blank
+            title: Bad Request
+            status: 400
+            code: VALIDATION_FAILED
+            detail: Request validation failed
+            errors:
+              - field: displayName
+                message: must be 1-60 characters
+    Unauthorized:
+      description: Missing/invalid/stale credentials
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Forbidden:
+      description: Authenticated but not allowed (role, pending, or banned device)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotFound:
+      description: Resource not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Conflict:
+      description: State conflict or idempotency conflict
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    InviteExpired:
+      description: Invite has expired
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: about:blank
+            title: Gone
+            status: 410
+            code: INVITE_EXPIRED
+            detail: Invite has expired
+    PinLocked:
+      description: Admin PIN temporarily locked after repeated failures
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    RateLimited:
+      description: Rate limit exceeded
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    ServiceUnavailable:
+      description: Dependency not ready
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Internal:
+      description: Unexpected server error (details never expose internals/PII)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    ErrorCode:
+      type: string
+      description: Stable machine-readable error code (localized client-side)
+      enum:
+        - VALIDATION_FAILED
+        - UNAUTHENTICATED
+        - TOKEN_EXPIRED
+        - TOKEN_STALE
+        - TOKEN_REUSED
+        - CHALLENGE_INVALID
+        - INVALID_SIGNATURE
+        - INVALID_PIN
+        - INVALID_UNLOCK_TOKEN
+        - INVALID_RECOVERY_CODE
+        - RECOVERY_INVALID
+        - RECOVERY_NOT_FOUND
+        - RECOVERY_PENDING
+        - RECOVERY_UNAVAILABLE
+        - FORBIDDEN
+        - DEVICE_REVOKED
+        - DEVICE_NOT_FOUND
+        - NOT_FOUND
+        - MEMBER_NOT_FOUND
+        - SHOP_NOT_FOUND
+        - INVITE_INVALID
+        - INVITE_EXPIRED
+        - INVITE_ALREADY_REDEEMED
+        - ALREADY_IN_FAMILY
+        - MEMBER_LIMIT_REACHED
+        - INVITE_LIMIT_REACHED
+        - LAST_ADMIN
+        - TRANSFER_PENDING
+        - TARGET_NOT_ELIGIBLE
+        - NO_PENDING_TRANSFER
+        - INVALID_TRANSITION
+        - SHOP_EXISTS
+        - IDEMPOTENCY_KEY_REQUIRED
+        - IDEMPOTENCY_KEY_REUSED
+        - IDEMPOTENCY_IN_PROGRESS
+        - ADMIN_PIN_LOCKED
+        - RATE_LIMITED
+        - METHOD_NOT_ALLOWED
+        - NOT_READY
+        - INTERNAL
+    Problem:
+      type: object
+      required: [type, title, status, code, detail]
+      properties:
+        type:
+          type: string
+          default: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          $ref: "#/components/schemas/ErrorCode"
+        detail:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+        retryAfterSeconds:
+          type: integer
+          minimum: 1
+    RegisterDeviceRequest:
+      type: object
+      required: [publicKey, platform]
+      properties:
+        publicKey:
+          type: string
+          description: Base64 65-byte raw uncompressed P-256 point or base64 DER SPKI P-256 public key
+        platform:
+          type: string
+          enum: [android, ios]
+        model:
+          type: string
+          maxLength: 100
+        osVersion:
+          type: string
+          maxLength: 100
+        appVersion:
+          type: string
+          maxLength: 100
+        locale:
+          type: string
+    DeviceRegistration:
+      type: object
+      required: [deviceId]
+      properties:
+        deviceId:
+          type: string
+          format: uuid
+    ChallengeResponse:
+      type: object
+      required: [nonce, expiresAt]
+      properties:
+        nonce:
+          type: string
+          description: Base64url 32 random bytes
+        expiresAt:
+          type: string
+          format: date-time
+    TokenPair:
+      type: object
+      required: [accessToken, refreshToken, expiresIn, tokenType]
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        expiresIn:
+          type: integer
+          example: 900
+        tokenType:
+          type: string
+          enum: [Bearer]
+    UnlockResult:
+      type: object
+      required: [unlockToken, expiresIn]
+      properties:
+        unlockToken:
+          type: string
+          description: EdDSA unlock JWT (aud=parivaarpay-unlock, scope=maa_unlock)
+        expiresIn:
+          type: integer
+          example: 300
+    Member:
+      type: object
+      required: [id, familyId, deviceId, role, status, displayName, locale, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        familyId:
+          type: string
+          format: uuid
+        deviceId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [ADMIN, APPROVER, PROTECTED]
+        status:
+          type: string
+          enum: [PENDING_CONFIRMATION, ACTIVE, REMOVED]
+        displayName:
+          type: string
+        locale:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    Family:
+      type: object
+      required: [id, displayName, familyVersion, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        familyVersion:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+    Rules:
+      type: object
+      required: [maxAmountPaise, cosignThresholdPaise, codeWordHint, updatedAt]
+      properties:
+        maxAmountPaise:
+          type: integer
+          format: int64
+        cosignThresholdPaise:
+          type: integer
+          format: int64
+          nullable: true
+        codeWordHint:
+          type: string
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+    PendingTransferView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        fromMemberId:
+          type: string
+          format: uuid
+        toMemberId:
+          type: string
+          format: uuid
+        applyAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    PendingRecoveryView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        newDeviceId:
+          type: string
+          format: uuid
+        applyAt:
+          type: string
+          format: date-time
+    FamilyView:
+      type: object
+      required: [family, rules, members]
+      properties:
+        family:
+          $ref: "#/components/schemas/Family"
+        rules:
+          $ref: "#/components/schemas/Rules"
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/Member"
+        pendingTransfer:
+          allOf:
+            - $ref: "#/components/schemas/PendingTransferView"
+          nullable: true
+          description: Present only for ADMIN when a transfer is pending
+        pendingRecovery:
+          allOf:
+            - $ref: "#/components/schemas/PendingRecoveryView"
+          nullable: true
+          description: Present only for ADMIN when a recovery is pending
+    CreateFamilyResult:
+      type: object
+      required: [family, member, recoveryCode, accessToken, expiresIn]
+      properties:
+        family:
+          $ref: "#/components/schemas/Family"
+        member:
+          $ref: "#/components/schemas/Member"
+        recoveryCode:
+          type: string
+          description: Shown once; 6 groups of 4 Crockford base32 characters
+        accessToken:
+          type: string
+        expiresIn:
+          type: integer
+          example: 900
+    InviteResult:
+      type: object
+      required: [inviteId, role, token, url, expiresAt]
+      properties:
+        inviteId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [APPROVER, PROTECTED]
+        token:
+          type: string
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    RedeemResult:
+      type: object
+      required: [member, accessToken, expiresIn]
+      properties:
+        member:
+          $ref: "#/components/schemas/Member"
+        accessToken:
+          type: string
+        expiresIn:
+          type: integer
+          example: 900
+    AdminTransferView:
+      type: object
+      required: [id, familyId, fromMemberId, toMemberId, status, applyAt, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        familyId:
+          type: string
+          format: uuid
+        fromMemberId:
+          type: string
+          format: uuid
+        toMemberId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [PENDING, APPLIED, CANCELLED]
+        applyAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+    RecoveryView:
+      type: object
+      required: [id, familyId, newDeviceId, status, applyAt, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        familyId:
+          type: string
+          format: uuid
+        newDeviceId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [PENDING, APPLIED, CANCELLED]
+        applyAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+    Shop:
+      type: object
+      required: [id, familyId, forMemberId, vpa, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        familyId:
+          type: string
+          format: uuid
+        forMemberId:
+          type: string
+          format: uuid
+        vpa:
+          type: string
+        payeeName:
+          type: string
+          nullable: true
+        localLabel:
+          type: string
+          nullable: true
+        isMerchant:
+          type: boolean
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    AuditEntry:
+      type: object
+      required: [id, actorId, action, details, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        actorId:
+          type: string
+          format: uuid
+          nullable: true
+        action:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time

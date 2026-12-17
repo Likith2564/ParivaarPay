@@ -11,7 +11,11 @@ import (
 	"syscall"
 	"time"
 
+	"parivaarpay/internal/auth"
+	"parivaarpay/internal/family"
 	"parivaarpay/internal/httpapi"
+	"parivaarpay/internal/jobs"
+	"parivaarpay/internal/platform/clock"
 	"parivaarpay/internal/platform/config"
 	"parivaarpay/internal/platform/db"
 )
@@ -40,9 +44,37 @@ func run() error {
 	}
 	defer pool.Close()
 
+	tokens, err := auth.NewTokenService(cfg.JWTSeed)
+	if err != nil {
+		return err
+	}
+
+	clk := clock.System{}
+	famSvc := &family.Service{Pool: pool, Clock: clk, Tokens: tokens, BaseURL: cfg.PublicBaseURL}
+
+	// Scheduled jobs: admin transfer and recovery cool-down (D-11, D-16).
+	// Each job holds a Postgres advisory lock so only one instance runs it.
+	sched := jobs.New(pool, log, 15*time.Second)
+	sched.Add("admin-transfers", func(ctx context.Context) error {
+		_, err := famSvc.ApplyDueAdminTransfers(ctx, 100)
+		return err
+	})
+	sched.Add("recovery-requests", func(ctx context.Context) error {
+		_, err := famSvc.ApplyDueRecoveries(ctx, 100)
+		return err
+	})
+	go sched.Run(ctx)
+
 	srv := &http.Server{
-		Addr:              cfg.HTTPAddr,
-		Handler:           httpapi.NewRouter(httpapi.Deps{Pool: pool, Logger: log}),
+		Addr: cfg.HTTPAddr,
+		Handler: httpapi.NewRouter(httpapi.Deps{
+			Pool:           pool,
+			Logger:         log,
+			Clock:          clk,
+			Tokens:         tokens,
+			BaseURL:        cfg.PublicBaseURL,
+			TrustedProxies: cfg.TrustedProxies,
+		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

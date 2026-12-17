@@ -26,29 +26,29 @@ const (
 	// SnapshotMaxSkew rejects stale or future-dated snapshots (D-9).
 	SnapshotMaxSkew = 2 * time.Minute
 
-	largeAmountPaise        = 1_000_000 // ₹10,000
-	minHistoryForUnusual    = 5
-	nightStartHour          = 22
-	nightEndHour            = 5 // inclusive
-	longCallThresholdSec    = 600
+	largeAmountPaise         = 1_000_000 // ₹10,000
+	minHistoryForUnusual     = 5
+	nightStartHour           = 22
+	nightEndHour             = 5 // inclusive
+	longCallThresholdSec     = 600
 	veryLongCallThresholdSec = 1800
 )
 
 // Reason codes (stable API values; localized client-side).
 const (
-	CodeUnknownCall               = "UNKNOWN_CALL"
-	CodeWhatsAppUnknownCall       = "WHATSAPP_UNKNOWN_CALL"
-	CodeUnknownCallLong           = "UNKNOWN_CALL_LONG"
-	CodeInternationalCall         = "INTERNATIONAL_CALL"
-	CodeScreenShareApp            = "SCREEN_SHARE_APP"
-	CodePersonNotShop             = "PERSON_NOT_SHOP"
-	CodeNewPayee                  = "NEW_PAYEE"
-	CodeAmountUnusual             = "AMOUNT_UNUSUAL"
-	CodeLargeAmount               = "LARGE_AMOUNT"
-	CodeNightTime                 = "NIGHT_TIME"
-	CodeQRFromImage               = "QR_FROM_IMAGE"
-	CodeVerifiedInstitutionCall   = "VERIFIED_INSTITUTION_CALL"
-	CodeSavedShop                 = "SAVED_SHOP"
+	CodeUnknownCall             = "UNKNOWN_CALL"
+	CodeWhatsAppUnknownCall     = "WHATSAPP_UNKNOWN_CALL"
+	CodeUnknownCallLong         = "UNKNOWN_CALL_LONG"
+	CodeInternationalCall       = "INTERNATIONAL_CALL"
+	CodeScreenShareApp          = "SCREEN_SHARE_APP"
+	CodePersonNotShop           = "PERSON_NOT_SHOP"
+	CodeNewPayee                = "NEW_PAYEE"
+	CodeAmountUnusual           = "AMOUNT_UNUSUAL"
+	CodeLargeAmount             = "LARGE_AMOUNT"
+	CodeNightTime               = "NIGHT_TIME"
+	CodeQRFromImage             = "QR_FROM_IMAGE"
+	CodeVerifiedInstitutionCall = "VERIFIED_INSTITUTION_CALL"
+	CodeSavedShop               = "SAVED_SHOP"
 )
 
 // Snapshot is the derived on-device safety context (PRODUCT.md §11.2).
@@ -64,13 +64,13 @@ type Snapshot struct {
 }
 
 type CallInfo struct {
-	Active                   bool   `json:"active"`
-	Channel                  string `json:"channel"` // PSTN | WHATSAPP | NONE | UNKNOWN
-	CallerKnown              bool   `json:"callerKnown"`
-	CallerCountry            string `json:"callerCountry"` // ISO-3166 alpha-2 from E.164 prefix only
-	CallerIsVerifiedSeries   bool   `json:"callerIsVerifiedSeries"`
-	DurationSec              int    `json:"durationSec"`
-	MaskedNumber             string `json:"maskedNumber,omitempty"`
+	Active                 bool   `json:"active"`
+	Channel                string `json:"channel"` // PSTN | WHATSAPP | NONE | UNKNOWN
+	CallerKnown            bool   `json:"callerKnown"`
+	CallerCountry          string `json:"callerCountry"` // ISO-3166 alpha-2 from E.164 prefix only
+	CallerIsVerifiedSeries bool   `json:"callerIsVerifiedSeries"`
+	DurationSec            int    `json:"durationSec"`
+	MaskedNumber           string `json:"maskedNumber,omitempty"`
 }
 
 type RecentApps struct {
@@ -94,11 +94,11 @@ type History struct {
 
 // Input is everything the engine needs for one evaluation.
 type Input struct {
-	Snapshot     Snapshot `json:"snapshot"`
-	AmountPaise  int64    `json:"amountPaise"`
-	IsMerchant   bool     `json:"isMerchant"`
-	QRSource     string   `json:"qrSource"`
-	History      History  `json:"history"`
+	Snapshot    Snapshot `json:"snapshot"`
+	AmountPaise int64    `json:"amountPaise"`
+	IsMerchant  bool     `json:"isMerchant"`
+	QRSource    string   `json:"qrSource"`
+	History     History  `json:"history"`
 }
 
 type Reason struct {

@@ -75,11 +75,11 @@ type fixture struct {
 	EngineVersion string `json:"engineVersion"`
 	Input         Input  `json:"input"`
 	Expected      struct {
-		Score         int               `json:"score"`
-		Level         string            `json:"level"`
-		Reasons       []expectedReason  `json:"reasons"`
-		LimitedChecks []string          `json:"limitedChecks"`
-		Gated         bool              `json:"gated"`
+		Score         int              `json:"score"`
+		Level         string           `json:"level"`
+		Reasons       []expectedReason `json:"reasons"`
+		LimitedChecks []string         `json:"limitedChecks"`
+		Gated         bool             `json:"gated"`
 	} `json:"expected"`
 }
 

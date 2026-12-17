@@ -8,7 +8,7 @@
 | `adr/ADR-001..008` | Architecture decisions from PRODUCT.md §7.2 |
 | `adr/ADR-009` | Backend contract hardening before M1 |
 | `adr/ADR-010` | Backend-first execution; toolchains outside repo/off C: |
-| `api/openapi.yaml` | REST API contract — to be authored first in M1a |
+| `api/openapi.yaml` | REST API contract (M1a draft in place; M1b endpoints finalized with requests/risk/safety) |
 | `testing/upi-compat-matrix.md` | Per-UPI-app behaviour matrix — filled from M0 Spike A |
 
 ## Reading order
