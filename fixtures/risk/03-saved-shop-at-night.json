@@ -1,0 +1,29 @@
+{
+  "name": "S3 repeat: saved shop at night with no risky call is GREEN",
+  "engineVersion": "risk-v1",
+  "input": {
+    "snapshot": {
+      "snapshotVersion": 1,
+      "capturedAt": "2026-12-08T17:30:00Z",
+      "call": { "active": false, "channel": "NONE", "callerKnown": false, "callerCountry": "", "callerIsVerifiedSeries": false, "durationSec": 0 },
+      "recentApps": { "screenShareAppInLast10Min": false, "paymentAppInLast2Min": false },
+      "qrSource": "SAVED_SHOP",
+      "deviceLocalHour": 23,
+      "permissions": { "callScreening": true, "usageAccess": true, "notificationAccess": true }
+    },
+    "amountPaise": 50000,
+    "isMerchant": true,
+    "qrSource": "SAVED_SHOP",
+    "history": { "paidCount30d": 12, "medianAmountPaise30d": 30000, "paidBeforeByFamily": true, "savedShop": true }
+  },
+  "expected": {
+    "score": 0,
+    "level": "GREEN",
+    "reasons": [
+      { "code": "NIGHT_TIME", "points": 10 },
+      { "code": "SAVED_SHOP", "points": -20 }
+    ],
+    "limitedChecks": [],
+    "gated": false
+  }
+}

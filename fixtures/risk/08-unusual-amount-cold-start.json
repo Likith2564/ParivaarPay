@@ -1,0 +1,26 @@
+{
+  "name": "AMOUNT_UNUSUAL skipped when fewer than 5 paid requests in 30 days",
+  "engineVersion": "risk-v1",
+  "input": {
+    "snapshot": {
+      "snapshotVersion": 1,
+      "capturedAt": "2026-12-08T06:30:00Z",
+      "call": { "active": false, "channel": "NONE", "callerKnown": false, "callerCountry": "", "callerIsVerifiedSeries": false, "durationSec": 0 },
+      "recentApps": { "screenShareAppInLast10Min": false, "paymentAppInLast2Min": false },
+      "qrSource": "CAMERA",
+      "deviceLocalHour": 12,
+      "permissions": { "callScreening": true, "usageAccess": true, "notificationAccess": true }
+    },
+    "amountPaise": 500000,
+    "isMerchant": true,
+    "qrSource": "CAMERA",
+    "history": { "paidCount30d": 2, "medianAmountPaise30d": 10000, "paidBeforeByFamily": true, "savedShop": false }
+  },
+  "expected": {
+    "score": 0,
+    "level": "GREEN",
+    "reasons": [],
+    "limitedChecks": [],
+    "gated": false
+  }
+}

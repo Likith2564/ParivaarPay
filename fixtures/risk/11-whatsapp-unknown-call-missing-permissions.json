@@ -1,0 +1,29 @@
+{
+  "name": "WhatsApp unknown long call with permissions off reports limited checks",
+  "engineVersion": "risk-v1",
+  "input": {
+    "snapshot": {
+      "snapshotVersion": 1,
+      "capturedAt": "2026-12-08T04:30:00Z",
+      "call": { "active": true, "channel": "WHATSAPP", "callerKnown": false, "callerCountry": "", "callerIsVerifiedSeries": false, "durationSec": 1200 },
+      "recentApps": { "screenShareAppInLast10Min": false, "paymentAppInLast2Min": false },
+      "qrSource": "CAMERA",
+      "deviceLocalHour": 10,
+      "permissions": { "callScreening": false, "usageAccess": false, "notificationAccess": false }
+    },
+    "amountPaise": 10000,
+    "isMerchant": true,
+    "qrSource": "CAMERA",
+    "history": { "paidCount30d": 20, "medianAmountPaise30d": 10000, "paidBeforeByFamily": true, "savedShop": false }
+  },
+  "expected": {
+    "score": 40,
+    "level": "RED",
+    "reasons": [
+      { "code": "WHATSAPP_UNKNOWN_CALL", "points": 30 },
+      { "code": "UNKNOWN_CALL_LONG", "points": 10 }
+    ],
+    "limitedChecks": ["callScreening", "usageAccess", "notificationAccess"],
+    "gated": true
+  }
+}

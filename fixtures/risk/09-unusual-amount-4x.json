@@ -1,0 +1,28 @@
+{
+  "name": "Amount > 3x median but <= 10x median",
+  "engineVersion": "risk-v1",
+  "input": {
+    "snapshot": {
+      "snapshotVersion": 1,
+      "capturedAt": "2026-12-08T06:30:00Z",
+      "call": { "active": false, "channel": "NONE", "callerKnown": false, "callerCountry": "", "callerIsVerifiedSeries": false, "durationSec": 0 },
+      "recentApps": { "screenShareAppInLast10Min": false, "paymentAppInLast2Min": false },
+      "qrSource": "CAMERA",
+      "deviceLocalHour": 12,
+      "permissions": { "callScreening": true, "usageAccess": true, "notificationAccess": true }
+    },
+    "amountPaise": 40000,
+    "isMerchant": true,
+    "qrSource": "CAMERA",
+    "history": { "paidCount30d": 10, "medianAmountPaise30d": 10000, "paidBeforeByFamily": true, "savedShop": false }
+  },
+  "expected": {
+    "score": 15,
+    "level": "GREEN",
+    "reasons": [
+      { "code": "AMOUNT_UNUSUAL", "points": 15 }
+    ],
+    "limitedChecks": [],
+    "gated": false
+  }
+}

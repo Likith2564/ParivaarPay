@@ -1,0 +1,30 @@
+{
+  "name": "S3: personal QR + new payee at 11pm, no call",
+  "engineVersion": "risk-v1",
+  "input": {
+    "snapshot": {
+      "snapshotVersion": 1,
+      "capturedAt": "2026-12-08T17:30:00Z",
+      "call": { "active": false, "channel": "NONE", "callerKnown": false, "callerCountry": "", "callerIsVerifiedSeries": false, "durationSec": 0 },
+      "recentApps": { "screenShareAppInLast10Min": false, "paymentAppInLast2Min": false },
+      "qrSource": "CAMERA",
+      "deviceLocalHour": 23,
+      "permissions": { "callScreening": true, "usageAccess": true, "notificationAccess": true }
+    },
+    "amountPaise": 50000,
+    "isMerchant": false,
+    "qrSource": "CAMERA",
+    "history": { "paidCount30d": 12, "medianAmountPaise30d": 30000, "paidBeforeByFamily": false, "savedShop": false }
+  },
+  "expected": {
+    "score": 35,
+    "level": "YELLOW",
+    "reasons": [
+      { "code": "PERSON_NOT_SHOP", "points": 15 },
+      { "code": "NEW_PAYEE", "points": 10 },
+      { "code": "NIGHT_TIME", "points": 10 }
+    ],
+    "limitedChecks": [],
+    "gated": false
+  }
+}

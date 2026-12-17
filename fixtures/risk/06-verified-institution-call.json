@@ -1,0 +1,29 @@
+{
+  "name": "Unknown call from 1600-series verified institution, short call",
+  "engineVersion": "risk-v1",
+  "input": {
+    "snapshot": {
+      "snapshotVersion": 1,
+      "capturedAt": "2026-12-08T05:30:00Z",
+      "call": { "active": true, "channel": "PSTN", "callerKnown": false, "callerCountry": "IN", "callerIsVerifiedSeries": true, "durationSec": 480 },
+      "recentApps": { "screenShareAppInLast10Min": false, "paymentAppInLast2Min": false },
+      "qrSource": "CAMERA",
+      "deviceLocalHour": 11,
+      "permissions": { "callScreening": true, "usageAccess": true, "notificationAccess": true }
+    },
+    "amountPaise": 5000,
+    "isMerchant": true,
+    "qrSource": "CAMERA",
+    "history": { "paidCount30d": 20, "medianAmountPaise30d": 10000, "paidBeforeByFamily": true, "savedShop": false }
+  },
+  "expected": {
+    "score": 10,
+    "level": "GREEN",
+    "reasons": [
+      { "code": "UNKNOWN_CALL", "points": 30 },
+      { "code": "VERIFIED_INSTITUTION_CALL", "points": -20 }
+    ],
+    "limitedChecks": [],
+    "gated": false
+  }
+}

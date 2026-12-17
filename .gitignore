@@ -1,0 +1,17 @@
+# secrets / local config
+.env
+*.local
+google-services.json
+mobile/androidApp/google-services.json
+
+# build output
+backend/bin/
+**/build/
+**/.gradle/
+**/local.properties
+.DS_Store
+Thumbs.db
+
+# Go test artifacts
+*.out
+coverage.*

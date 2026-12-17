@@ -1,0 +1,31 @@
+{
+  "name": "S1: unknown 12-min call + personal QR + new payee",
+  "engineVersion": "risk-v1",
+  "input": {
+    "snapshot": {
+      "snapshotVersion": 1,
+      "capturedAt": "2026-12-08T10:00:00Z",
+      "call": { "active": true, "channel": "PSTN", "callerKnown": false, "callerCountry": "IN", "callerIsVerifiedSeries": false, "durationSec": 720 },
+      "recentApps": { "screenShareAppInLast10Min": false, "paymentAppInLast2Min": false },
+      "qrSource": "CAMERA",
+      "deviceLocalHour": 14,
+      "permissions": { "callScreening": true, "usageAccess": true, "notificationAccess": true }
+    },
+    "amountPaise": 20000,
+    "isMerchant": false,
+    "qrSource": "CAMERA",
+    "history": { "paidCount30d": 12, "medianAmountPaise30d": 30000, "paidBeforeByFamily": false, "savedShop": false }
+  },
+  "expected": {
+    "score": 65,
+    "level": "RED",
+    "reasons": [
+      { "code": "UNKNOWN_CALL", "points": 30 },
+      { "code": "PERSON_NOT_SHOP", "points": 15 },
+      { "code": "NEW_PAYEE", "points": 10 },
+      { "code": "UNKNOWN_CALL_LONG", "points": 10 }
+    ],
+    "limitedChecks": [],
+    "gated": true
+  }
+}

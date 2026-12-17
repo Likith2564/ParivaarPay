@@ -1,0 +1,28 @@
+{
+  "name": "Screen-share app opened in last 10 minutes",
+  "engineVersion": "risk-v1",
+  "input": {
+    "snapshot": {
+      "snapshotVersion": 1,
+      "capturedAt": "2026-12-08T04:30:00Z",
+      "call": { "active": false, "channel": "NONE", "callerKnown": false, "callerCountry": "", "callerIsVerifiedSeries": false, "durationSec": 0 },
+      "recentApps": { "screenShareAppInLast10Min": true, "paymentAppInLast2Min": false },
+      "qrSource": "CAMERA",
+      "deviceLocalHour": 10,
+      "permissions": { "callScreening": true, "usageAccess": true, "notificationAccess": true }
+    },
+    "amountPaise": 100000,
+    "isMerchant": true,
+    "qrSource": "CAMERA",
+    "history": { "paidCount30d": 20, "medianAmountPaise30d": 100000, "paidBeforeByFamily": true, "savedShop": false }
+  },
+  "expected": {
+    "score": 40,
+    "level": "RED",
+    "reasons": [
+      { "code": "SCREEN_SHARE_APP", "points": 40 }
+    ],
+    "limitedChecks": [],
+    "gated": true
+  }
+}

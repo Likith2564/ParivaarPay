@@ -1,0 +1,28 @@
+{
+  "name": "QR imported from an image file",
+  "engineVersion": "risk-v1",
+  "input": {
+    "snapshot": {
+      "snapshotVersion": 1,
+      "capturedAt": "2026-12-08T06:30:00Z",
+      "call": { "active": false, "channel": "NONE", "callerKnown": false, "callerCountry": "", "callerIsVerifiedSeries": false, "durationSec": 0 },
+      "recentApps": { "screenShareAppInLast10Min": false, "paymentAppInLast2Min": false },
+      "qrSource": "IMAGE",
+      "deviceLocalHour": 12,
+      "permissions": { "callScreening": true, "usageAccess": true, "notificationAccess": true }
+    },
+    "amountPaise": 10000,
+    "isMerchant": true,
+    "qrSource": "IMAGE",
+    "history": { "paidCount30d": 20, "medianAmountPaise30d": 10000, "paidBeforeByFamily": true, "savedShop": false }
+  },
+  "expected": {
+    "score": 25,
+    "level": "YELLOW",
+    "reasons": [
+      { "code": "QR_FROM_IMAGE", "points": 25 }
+    ],
+    "limitedChecks": [],
+    "gated": false
+  }
+}
