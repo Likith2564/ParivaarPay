@@ -1,14 +1,15 @@
 openapi: 3.0.3
 info:
   title: ParivaarPay Backend API
-  version: 1.0.0-draft
+  version: 1.0.0
   description: |
     Family-approved UPI payment app backend (docs/BACKEND.md, docs/PRODUCT.md).
     Money is always integer paise; field names ending in `Paise` are `int64`.
     All errors use `application/problem+json` with a stable `code`.
-    This draft covers M1a (devices, auth, families, invites, members, admin PIN,
-    admin transfer, recovery, shops, audit). Request/risk/safety endpoints are
-    added in M1b.
+    Covers M1a (devices, auth, families, invites, members, admin PIN,
+    admin transfer, recovery, shops, audit) and M1b (payment requests state
+    machine, risk snapshot/engine, safety alerts, fraud reports, pushes,
+    outbox, WebSocket tickets and events).
   license:
     name: Proprietary
 servers:
@@ -22,6 +23,9 @@ tags:
   - name: admin
   - name: shops
   - name: audit
+  - name: requests
+  - name: safety
+  - name: realtime
 paths:
   /healthz:
     get:
@@ -940,6 +944,630 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/Internal"
+  /v1/requests:
+    get:
+      tags: [requests]
+      operationId: listRequests
+      summary: List payment requests newest-first (PROTECTED sees own; APPROVER/ADMIN see family)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [PENDING, APPROVING, PAID, FAILED, UNCONFIRMED, DECLINED, EXPIRED, CANCELLED]
+        - name: requesterId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque keyset cursor from nextCursor
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: Payment request page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRequestList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+    post:
+      tags: [requests]
+      operationId: createRequest
+      summary: Create a PENDING payment request with on-device safety snapshot (PROTECTED, D-5/D-7/D-8/D-9)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRequestRequest"
+      responses:
+        "201":
+          description: Request created (or idempotent replay)
+          headers:
+            Idempotent-Replay:
+              $ref: "#/components/headers/IdempotentReplay"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRequest"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/requests/{id}:
+    get:
+      tags: [requests]
+      operationId: getRequest
+      summary: Get payment request detail (PROTECTED only own requests)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Payment request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRequest"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/requests/{id}/cancel:
+    post:
+      tags: [requests]
+      operationId: cancelRequest
+      summary: Cancel a PENDING request (requester only; APPROVING -> 409 ALREADY_APPROVING)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Cancelled request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/requests/{id}/decline:
+    post:
+      tags: [requests]
+      operationId: declineRequest
+      summary: Decline a request (APPROVER/ADMIN; PENDING or unlaunched APPROVING)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeclineRequest"
+      responses:
+        "200":
+          description: Declined request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRequest"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/requests/{id}/claim:
+    post:
+      tags: [requests]
+      operationId: claimRequest
+      summary: Claim a PENDING request and acquire a 5-minute pay lock (APPROVER/ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Claimed request (APPROVING)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/requests/{id}/cosign:
+    post:
+      tags: [requests]
+      operationId: cosignRequest
+      summary: Co-sign a PENDING request that requires a second approver
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Co-signed request (still PENDING)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/requests/{id}/launch:
+    post:
+      tags: [requests]
+      operationId: launchRequest
+      summary: Mark the UPI intent as launched (lock holder; idempotent within lock)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Launched request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/requests/{id}/result:
+    post:
+      tags: [requests]
+      operationId: submitRequestResult
+      summary: Report UPI result (lock holder; SUCCESS->PAID, FAILURE/FAILED->FAILED, other->UNCONFIRMED)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResultRequest"
+      responses:
+        "200":
+          description: Updated request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRequest"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/requests/{id}/confirm:
+    post:
+      tags: [requests]
+      operationId: confirmRequest
+      summary: Confirm whether an UNCONFIRMED payment went through (APPROVER/ADMIN, not requester)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmRequest"
+      responses:
+        "200":
+          description: Updated request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRequest"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/requests/{id}/release:
+    post:
+      tags: [requests]
+      operationId: releaseRequest
+      summary: Release an unlaunched pay lock (lock holder or ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Request returned to PENDING
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/safety-events:
+    post:
+      tags: [safety]
+      operationId: createSafetyEvent
+      summary: Emit a standalone safety alert (PROTECTED; idempotent, 6/min per member)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSafetyEventRequest"
+      responses:
+        "201":
+          description: Safety event created (or idempotent replay)
+          headers:
+            Idempotent-Replay:
+              $ref: "#/components/headers/IdempotentReplay"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SafetyEvent"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+    get:
+      tags: [safety]
+      operationId: listSafetyEvents
+      summary: List family safety timeline newest-first (APPROVER/ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: Safety events page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SafetyEventList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/safety-events/{id}/ack:
+    patch:
+      tags: [safety]
+      operationId: acknowledgeSafetyEvent
+      summary: Acknowledge a safety event (APPROVER/ADMIN; idempotent)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Acknowledged safety event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SafetyEvent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/fraud-reports:
+    post:
+      tags: [safety]
+      operationId: createFraudReport
+      summary: Log a fraud report, optionally attached to a payment request (idempotent)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFraudReportRequest"
+      responses:
+        "201":
+          description: Fraud report created (or idempotent replay)
+          headers:
+            Idempotent-Replay:
+              $ref: "#/components/headers/IdempotentReplay"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudReport"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+    get:
+      tags: [safety]
+      operationId: listFraudReports
+      summary: List family fraud reports newest-first (APPROVER/ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: Fraud reports page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudReportList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/devices/me/push-token:
+    put:
+      tags: [auth]
+      operationId: setPushToken
+      summary: Register the device's FCM registration token
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pushToken]
+              properties:
+                pushToken:
+                  type: string
+                  minLength: 1
+                  maxLength: 4096
+      responses:
+        "204":
+          description: Push token stored
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/ws/ticket:
+    post:
+      tags: [realtime]
+      operationId: createWsTicket
+      summary: Issue a one-time 30 s member-bound WebSocket ticket (D-13)
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Ticket issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WsTicket"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+  /v1/ws:
+    get:
+      tags: [realtime]
+      operationId: connectWebSocket
+      summary: Upgrade to family WebSocket channel (Authorization header or one-time ?ticket=)
+      description: |
+        Authenticate with `Authorization: Bearer <access>`; browsers/clients
+        that cannot set headers use a single-use ticket from `/v1/ws/ticket`.
+        A JWT is never accepted in the URL. Server sends `hello` then events as
+        JSON `{type, familyId, entityId, version, data}`.
+      security:
+        - bearerAuth: []
+        - {}
+      parameters:
+        - name: ticket
+          in: query
+          required: false
+          description: One-time 30 s ticket from POST /v1/ws/ticket
+          schema:
+            type: string
+      responses:
+        "101":
+          description: Switching Protocols (WebSocket); hello sent first
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
 components:
   securitySchemes:
     bearerAuth:
@@ -1010,11 +1638,23 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
     Conflict:
-      description: State conflict or idempotency conflict
+      description: State conflict or idempotency conflict (e.g. INVALID_TRANSITION, LOCK_HELD, ALREADY_APPROVING, COSIGN_REQUIRED)
       content:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    Unprocessable:
+      description: Request could not be processed (e.g. 422 SNAPSHOT_STALE; snapshot must be recaptured)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: about:blank
+            title: Unprocessable Entity
+            status: 422
+            code: SNAPSHOT_STALE
+            detail: Safety snapshot is stale; recapture and retry
     InviteExpired:
       description: Invite has expired
       content:
@@ -1092,7 +1732,14 @@ components:
         - TRANSFER_PENDING
         - TARGET_NOT_ELIGIBLE
         - NO_PENDING_TRANSFER
+        - ALREADY_COSIGNED
+        - COSIGN_REQUIRED
+        - COSIGN_NOT_REQUIRED
+        - LOCK_HELD
+        - LOCK_EXPIRED
+        - ALREADY_APPROVING
         - INVALID_TRANSITION
+        - SNAPSHOT_STALE
         - SHOP_EXISTS
         - IDEMPOTENCY_KEY_REQUIRED
         - IDEMPOTENCY_KEY_REUSED
@@ -1130,6 +1777,9 @@ components:
         retryAfterSeconds:
           type: integer
           minimum: 1
+        lockHolderDisplayName:
+          type: string
+          description: Present on 409 LOCK_HELD (display name of the approver holding the pay lock)
     RegisterDeviceRequest:
       type: object
       required: [publicKey, platform]
@@ -1444,3 +2094,414 @@ components:
         createdAt:
           type: string
           format: date-time
+    SafetySnapshot:
+      type: object
+      description: Derived on-device safety context (PRODUCT §11.2); never raw contacts/calls/notifications
+      required: [snapshotVersion, capturedAt, call, recentApps, qrSource, deviceLocalHour, permissions]
+      properties:
+        snapshotVersion:
+          type: integer
+          enum: [1]
+        capturedAt:
+          type: string
+          format: date-time
+          description: Must be within ±120 s of server time else 422 SNAPSHOT_STALE
+        call:
+          type: object
+          required: [active, channel, callerKnown, callerCountry, callerIsVerifiedSeries, durationSec]
+          properties:
+            active:
+              type: boolean
+            channel:
+              type: string
+              enum: [PSTN, WHATSAPP, NONE, UNKNOWN]
+            callerKnown:
+              type: boolean
+            callerCountry:
+              type: string
+              maxLength: 2
+              description: ISO-3166 alpha-2 derived from E.164 prefix, or empty
+            callerIsVerifiedSeries:
+              type: boolean
+            durationSec:
+              type: integer
+              minimum: 0
+              maximum: 86400
+            maskedNumber:
+              type: string
+        recentApps:
+          type: object
+          required: [screenShareAppInLast10Min, paymentAppInLast2Min]
+          properties:
+            screenShareAppInLast10Min:
+              type: boolean
+            paymentAppInLast2Min:
+              type: boolean
+        qrSource:
+          type: string
+          enum: [CAMERA, IMAGE, SAVED_SHOP]
+        deviceLocalHour:
+          type: integer
+          minimum: 0
+          maximum: 23
+        permissions:
+          type: object
+          required: [callScreening, usageAccess, notificationAccess]
+          properties:
+            callScreening:
+              type: boolean
+            usageAccess:
+              type: boolean
+            notificationAccess:
+              type: boolean
+    RiskReason:
+      type: object
+      required: [code, points]
+      properties:
+        code:
+          type: string
+          description: Stable reason code (localized client-side), e.g. SCREEN_SHARE_APP, SAVED_SHOP
+        points:
+          type: integer
+        params:
+          type: object
+          additionalProperties: true
+    CreateRequestRequest:
+      type: object
+      required: [payeeVpa, isMerchant, amountPaise, qrSource, snapshot]
+      properties:
+        payeeVpa:
+          type: string
+        payeeName:
+          type: string
+          nullable: true
+        payeeMcc:
+          type: string
+          nullable: true
+        isMerchant:
+          type: boolean
+        shopId:
+          type: string
+          format: uuid
+          nullable: true
+        amountPaise:
+          type: integer
+          format: int64
+          minimum: 100
+          description: Integer paise; must not exceed family rules.maxAmountPaise
+        qrSource:
+          type: string
+          enum: [CAMERA, IMAGE, SAVED_SHOP]
+        snapshot:
+          $ref: "#/components/schemas/SafetySnapshot"
+    PaymentRequest:
+      type: object
+      required:
+        - id
+        - shortId
+        - familyId
+        - requesterId
+        - payeeVpa
+        - isMerchant
+        - amountPaise
+        - qrSource
+        - context
+        - contextCapturedAt
+        - status
+        - version
+        - riskScore
+        - riskLevel
+        - riskReasons
+        - riskEngineVersion
+        - gated
+        - limitedChecks
+        - cosignRequired
+        - createdAt
+        - expiresAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        shortId:
+          type: string
+          description: 8-char Crockford base32 display id
+        familyId:
+          type: string
+          format: uuid
+        requesterId:
+          type: string
+          format: uuid
+        payeeVpa:
+          type: string
+        payeeName:
+          type: string
+          nullable: true
+        payeeMcc:
+          type: string
+          nullable: true
+        isMerchant:
+          type: boolean
+        shopId:
+          type: string
+          format: uuid
+          nullable: true
+        amountPaise:
+          type: integer
+          format: int64
+        qrSource:
+          type: string
+          enum: [CAMERA, IMAGE, SAVED_SHOP]
+        context:
+          $ref: "#/components/schemas/SafetySnapshot"
+        contextCapturedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [PENDING, APPROVING, PAID, FAILED, UNCONFIRMED, DECLINED, EXPIRED, CANCELLED]
+        version:
+          type: integer
+        riskScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+        riskLevel:
+          type: string
+          enum: [GREEN, YELLOW, RED]
+        riskReasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/RiskReason"
+        riskEngineVersion:
+          type: string
+          example: risk-v1
+        gated:
+          type: boolean
+          description: True when a D-8 hard gate forced RED
+        limitedChecks:
+          type: array
+          items:
+            type: string
+          description: Permission flags that were false (safety checks limited)
+        cosignRequired:
+          type: boolean
+        cosignedBy:
+          type: string
+          format: uuid
+          nullable: true
+        lockHolderId:
+          type: string
+          format: uuid
+          nullable: true
+        lockHolderDisplayName:
+          type: string
+          nullable: true
+        lockedAt:
+          type: string
+          format: date-time
+          nullable: true
+        lockExpiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        launchedAt:
+          type: string
+          format: date-time
+          nullable: true
+        decidedBy:
+          type: string
+          format: uuid
+          nullable: true
+        declineReasonCode:
+          type: string
+          nullable: true
+          enum: [SUSPICIOUS, WRONG_AMOUNT, NOT_RECOGNISED, DUPLICATE, OTHER]
+        declineNote:
+          type: string
+          nullable: true
+        upiTxnRef:
+          type: string
+          nullable: true
+        upiRawResponse:
+          type: string
+          description: Sanitized (control chars stripped) and truncated to 8 KiB; only present when captured
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    PaymentRequestList:
+      type: object
+      required: [requests, nextCursor]
+      properties:
+        requests:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentRequest"
+        nextCursor:
+          type: string
+          nullable: true
+    DeclineRequest:
+      type: object
+      required: [reasonCode]
+      properties:
+        reasonCode:
+          type: string
+          enum: [SUSPICIOUS, WRONG_AMOUNT, NOT_RECOGNISED, DUPLICATE, OTHER]
+        note:
+          type: string
+          maxLength: 200
+    ResultRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          description: SUCCESS -> PAID; FAILURE/FAILED -> FAILED; any other value -> UNCONFIRMED
+        txnRef:
+          type: string
+          maxLength: 200
+        rawResponse:
+          type: string
+          description: Optional UPI response; sanitized and truncated to 8 KiB server-side
+    ConfirmRequest:
+      type: object
+      required: [wentThrough]
+      properties:
+        wentThrough:
+          type: boolean
+        txnRef:
+          type: string
+          maxLength: 200
+    SafetyEvent:
+      type: object
+      required: [id, familyId, memberId, kind, context, acknowledgedAt, acknowledgedBy, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        familyId:
+          type: string
+          format: uuid
+        memberId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [PAYMENT_APP_DURING_RISKY_CALL, SCREEN_SHARE_DETECTED, UNKNOWN_CALL_LONG, OTHER]
+        context:
+          type: object
+          additionalProperties: true
+        acknowledgedAt:
+          type: string
+          format: date-time
+          nullable: true
+        acknowledgedBy:
+          type: string
+          format: uuid
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    CreateSafetyEventRequest:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [PAYMENT_APP_DURING_RISKY_CALL, SCREEN_SHARE_DETECTED, UNKNOWN_CALL_LONG, OTHER]
+        context:
+          type: object
+          additionalProperties: true
+    SafetyEventList:
+      type: object
+      required: [events, nextCursor]
+      properties:
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/SafetyEvent"
+        nextCursor:
+          type: string
+          nullable: true
+    FraudReport:
+      type: object
+      required: [id, familyId, requestId, reportedBy, details, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        familyId:
+          type: string
+          format: uuid
+        requestId:
+          type: string
+          format: uuid
+          nullable: true
+        reportedBy:
+          type: string
+          format: uuid
+        details:
+          type: object
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+    CreateFraudReportRequest:
+      type: object
+      properties:
+        requestId:
+          type: string
+          format: uuid
+          nullable: true
+        details:
+          type: object
+          additionalProperties: true
+    FraudReportList:
+      type: object
+      required: [reports, nextCursor]
+      properties:
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/FraudReport"
+        nextCursor:
+          type: string
+          nullable: true
+    WsTicket:
+      type: object
+      required: [ticket, expiresAt]
+      properties:
+        ticket:
+          type: string
+          description: Opaque 32-byte base64url ticket; single-use, 30 s TTL, member-bound
+        expiresAt:
+          type: string
+          format: date-time
+    RealtimeEvent:
+      type: object
+      description: Server-to-client WebSocket frame (events are notifications only; Postgres is source of truth)
+      required: [type, familyId, version, data]
+      properties:
+        type:
+          type: string
+          enum: [hello, request.created, request.updated, member.changed, rules.changed, safety.alert, fraud.reported]
+        familyId:
+          type: string
+          format: uuid
+        entityId:
+          type: string
+          format: uuid
+          nullable: true
+        version:
+          type: integer
+          description: Request version for request.* events; family_version for family-level events
+        data:
+          type: object
+          additionalProperties: true

@@ -22,13 +22,14 @@ const maxRequestBody = 1 << 20 // 1 MiB
 
 // problem is RFC 7807 problem+json. code is a stable machine-readable value.
 type problem struct {
-	Type              string              `json:"type"`
-	Title             string              `json:"title"`
-	Status            int                 `json:"status"`
-	Code              string              `json:"code"`
-	Detail            string              `json:"detail,omitempty"`
-	Errors            []apperr.FieldError `json:"errors,omitempty"`
-	RetryAfterSeconds int                 `json:"retryAfterSeconds,omitempty"`
+	Type                  string              `json:"type"`
+	Title                 string              `json:"title"`
+	Status                int                 `json:"status"`
+	Code                  string              `json:"code"`
+	Detail                string              `json:"detail,omitempty"`
+	Errors                []apperr.FieldError `json:"errors,omitempty"`
+	RetryAfterSeconds     int                 `json:"retryAfterSeconds,omitempty"`
+	LockHolderDisplayName string              `json:"lockHolderDisplayName,omitempty"`
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -75,6 +76,11 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 			Code:   ae.Code,
 			Detail: ae.Detail,
 			Errors: ae.Fields,
+		}
+		if ae.Details != nil {
+			if name, ok := ae.Details["lockHolderDisplayName"].(string); ok {
+				p.LockHolderDisplayName = name
+			}
 		}
 		switch ae.Status {
 		case http.StatusTooManyRequests:

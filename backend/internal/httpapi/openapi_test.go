@@ -111,6 +111,22 @@ func TestOpenAPIContract(t *testing.T) {
 		"/v1/shops":                             {"get", "post"},
 		"/v1/shops/{id}":                        {"patch", "delete"},
 		"/v1/audit":                             {"get"},
+		"/v1/requests":                          {"get", "post"},
+		"/v1/requests/{id}":                     {"get"},
+		"/v1/requests/{id}/cancel":              {"post"},
+		"/v1/requests/{id}/decline":             {"post"},
+		"/v1/requests/{id}/claim":               {"post"},
+		"/v1/requests/{id}/cosign":              {"post"},
+		"/v1/requests/{id}/launch":              {"post"},
+		"/v1/requests/{id}/result":              {"post"},
+		"/v1/requests/{id}/confirm":             {"post"},
+		"/v1/requests/{id}/release":             {"post"},
+		"/v1/safety-events":                     {"get", "post"},
+		"/v1/safety-events/{id}/ack":            {"patch"},
+		"/v1/fraud-reports":                     {"get", "post"},
+		"/v1/devices/me/push-token":             {"put"},
+		"/v1/ws/ticket":                         {"post"},
+		"/v1/ws":                                {"get"},
 	}
 	methods := map[string]bool{"get": true, "post": true, "patch": true, "put": true, "delete": true}
 	for p, itemAny := range paths {

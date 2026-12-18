@@ -31,7 +31,11 @@ import (
 	"parivaarpay/internal/apperr"
 	"parivaarpay/internal/auth"
 	"parivaarpay/internal/family"
+	"parivaarpay/internal/outbox"
 	"parivaarpay/internal/platform/clock"
+	"parivaarpay/internal/push"
+	"parivaarpay/internal/realtime"
+	"parivaarpay/internal/request"
 )
 
 var (
@@ -79,15 +83,19 @@ func testPool(t *testing.T) *pgxpool.Pool {
 }
 
 type testEnv struct {
-	t       *testing.T
-	srv     *httptest.Server
-	clk     *clock.Fake
-	pool    *pgxpool.Pool
-	tokens  *auth.TokenService
-	authSvc *auth.Service
-	famSvc  *family.Service
-	trusted bool
-	reqSeq  int
+	t          *testing.T
+	srv        *httptest.Server
+	clk        *clock.Fake
+	pool       *pgxpool.Pool
+	tokens     *auth.TokenService
+	authSvc    *auth.Service
+	famSvc     *family.Service
+	reqSvc     *request.Service
+	hub        *realtime.Hub
+	push       *push.Stub
+	dispatcher *outbox.Dispatcher
+	trusted    bool
+	reqSeq     int
 }
 
 func newTestEnv(t *testing.T, trusted bool) *testEnv {
@@ -107,6 +115,9 @@ func newTestEnv(t *testing.T, trusted bool) *testEnv {
 	if trusted {
 		trustedProxies = []string{"127.0.0.1/32", "::1/128"}
 	}
+	hub := realtime.NewHub()
+	pusher := push.NewStub()
+	dispatcher := &outbox.Dispatcher{Pool: pool, Clock: clk, Hub: hub, Push: pusher, Logger: log}
 	router := NewRouter(Deps{
 		Pool:           pool,
 		Logger:         log,
@@ -114,18 +125,25 @@ func newTestEnv(t *testing.T, trusted bool) *testEnv {
 		Tokens:         tokens,
 		BaseURL:        "https://parivaarpay.test",
 		TrustedProxies: trustedProxies,
+		Hub:            hub,
+		Push:           pusher,
+		Outbox:         dispatcher,
 	})
 	srv := httptest.NewServer(router)
 	t.Cleanup(srv.Close)
 	return &testEnv{
-		t:       t,
-		srv:     srv,
-		clk:     clk,
-		pool:    pool,
-		tokens:  tokens,
-		authSvc: &auth.Service{Pool: pool, Clock: clk, Tokens: tokens},
-		famSvc:  &family.Service{Pool: pool, Clock: clk, Tokens: tokens, BaseURL: "https://parivaarpay.test"},
-		trusted: trusted,
+		t:          t,
+		srv:        srv,
+		clk:        clk,
+		pool:       pool,
+		tokens:     tokens,
+		authSvc:    &auth.Service{Pool: pool, Clock: clk, Tokens: tokens},
+		famSvc:     &family.Service{Pool: pool, Clock: clk, Tokens: tokens, BaseURL: "https://parivaarpay.test"},
+		reqSvc:     &request.Service{Pool: pool, Clock: clk},
+		hub:        hub,
+		push:       pusher,
+		dispatcher: dispatcher,
+		trusted:    trusted,
 	}
 }
 

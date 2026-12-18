@@ -14,8 +14,13 @@ import (
 
 	"parivaarpay/internal/auth"
 	"parivaarpay/internal/family"
+	"parivaarpay/internal/outbox"
 	"parivaarpay/internal/platform/clock"
 	"parivaarpay/internal/platform/ratelimit"
+	"parivaarpay/internal/push"
+	"parivaarpay/internal/realtime"
+	"parivaarpay/internal/request"
+	"parivaarpay/internal/safety"
 )
 
 type Deps struct {
@@ -25,6 +30,9 @@ type Deps struct {
 	Tokens         *auth.TokenService
 	BaseURL        string
 	TrustedProxies []string // CIDRs; X-Forwarded-For honored only from these (D-6)
+	Hub            *realtime.Hub
+	Push           push.Sender
+	Outbox         *outbox.Dispatcher
 }
 
 type Server struct {
@@ -34,6 +42,11 @@ type Server struct {
 	tokens  *auth.TokenService
 	auth    *auth.Service
 	fam     *family.Service
+	req     *request.Service
+	safety  *safety.Service
+	hub     *realtime.Hub
+	push    push.Sender
+	outbox  *outbox.Dispatcher
 	lim     *ratelimit.Limiter
 	trusted []*net.IPNet
 	baseURL string
@@ -51,6 +64,7 @@ const (
 	rlVerifyPinIP    = "verify_pin_ip"
 	rlRecoveryIP     = "recovery_ip"
 	rlRecoveryDevice = "recovery_device"
+	rlSafetyEvents   = "safety_events"
 )
 
 func configureLimits(l *ratelimit.Limiter) {
@@ -66,6 +80,22 @@ func configureLimits(l *ratelimit.Limiter) {
 	l.Configure(rlVerifyPinIP, 30, 30, 5*time.Minute)  // verify-admin-pin per IP (persistent lockout in DB)
 	l.Configure(rlRecoveryIP, 10, 10, time.Hour)       // auth/recovery per IP (additive protection)
 	l.Configure(rlRecoveryDevice, 5, 5, 5*time.Minute) // auth/recovery per device
+	l.Configure(rlSafetyEvents, 6, 6, time.Minute)     // POST /v1/safety-events per member: 6/min
+}
+
+// timeoutExceptWS applies the API handler timeout while leaving long-lived
+// WebSocket upgrades untouched.
+func timeoutExceptWS(d time.Duration) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		timed := middleware.Timeout(d)(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/v1/ws" {
+				next.ServeHTTP(w, r)
+				return
+			}
+			timed.ServeHTTP(w, r)
+		})
+	}
 }
 
 func NewRouter(d Deps) http.Handler {
@@ -79,6 +109,18 @@ func NewRouter(d Deps) http.Handler {
 	}
 	lim := ratelimit.New(clk.Now)
 	configureLimits(lim)
+	hub := d.Hub
+	if hub == nil {
+		hub = realtime.NewHub()
+	}
+	pusher := d.Push
+	if pusher == nil {
+		pusher = push.NewStub()
+	}
+	disp := d.Outbox
+	if disp == nil {
+		disp = &outbox.Dispatcher{Pool: d.Pool, Clock: clk, Hub: hub, Push: pusher, Logger: log}
+	}
 	s := &Server{
 		pool:    d.Pool,
 		log:     log,
@@ -86,6 +128,11 @@ func NewRouter(d Deps) http.Handler {
 		tokens:  d.Tokens,
 		auth:    &auth.Service{Pool: d.Pool, Clock: clk, Tokens: d.Tokens},
 		fam:     &family.Service{Pool: d.Pool, Clock: clk, Tokens: d.Tokens, BaseURL: d.BaseURL},
+		req:     &request.Service{Pool: d.Pool, Clock: clk},
+		safety:  &safety.Service{Pool: d.Pool, Clock: clk},
+		hub:     hub,
+		push:    pusher,
+		outbox:  disp,
 		lim:     lim,
 		baseURL: d.BaseURL,
 	}
@@ -98,7 +145,7 @@ func NewRouter(d Deps) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Recoverer)
-	r.Use(middleware.Timeout(15 * time.Second))
+	r.Use(timeoutExceptWS(15 * time.Second))
 	r.Use(accessLog(log))
 
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -120,12 +167,16 @@ func NewRouter(d Deps) http.Handler {
 		r.Post("/auth/token", s.handleExchangeToken)
 		r.Post("/auth/refresh", s.handleRefresh)
 
+		// WebSocket upgrade: auth via Authorization header or one-time ?ticket=.
+		r.Get("/ws", s.handleWS)
+
 		// Authenticated device (member or pre-membership).
 		r.Group(func(r chi.Router) {
 			r.Use(s.authenticate, s.memberRateLimit)
 			r.Post("/families", s.handleCreateFamily)
 			r.Post("/invites/{token}/redeem", s.handleRedeemInvite)
 			r.Post("/auth/recovery", s.handleRequestRecovery)
+			r.Put("/devices/me/push-token", s.handleSetPushToken)
 
 			// Any family member (pending members may read the family status).
 			r.Group(func(r chi.Router) {
@@ -149,6 +200,29 @@ func NewRouter(d Deps) http.Handler {
 					r.Patch("/shops/{id}", s.requireAdmin(s.handleUpdateShop))
 					r.Delete("/shops/{id}", s.requireAdmin(s.handleDeleteShop))
 					r.Get("/audit", s.requireAdmin(s.handleListAudit))
+
+					// Payment requests state machine (D-5, D-7, D-8, D-9).
+					r.Post("/requests", s.handleCreateRequest)
+					r.Get("/requests", s.handleListRequests)
+					r.Get("/requests/{id}", s.handleGetRequest)
+					r.Post("/requests/{id}/cancel", s.handleCancelRequest)
+					r.Post("/requests/{id}/decline", s.handleDeclineRequest)
+					r.Post("/requests/{id}/claim", s.handleClaimRequest)
+					r.Post("/requests/{id}/cosign", s.handleCosignRequest)
+					r.Post("/requests/{id}/launch", s.handleLaunchRequest)
+					r.Post("/requests/{id}/result", s.handleResultRequest)
+					r.Post("/requests/{id}/confirm", s.handleConfirmRequest)
+					r.Post("/requests/{id}/release", s.handleReleaseRequest)
+
+					// Safety alerts and fraud reports (PRODUCT §11.4, §5.7).
+					r.Post("/safety-events", s.handleCreateSafetyEvent)
+					r.Get("/safety-events", requireApproverOrAdmin(s.handleListSafetyEvents))
+					r.Patch("/safety-events/{id}/ack", requireApproverOrAdmin(s.handleAckSafetyEvent))
+					r.Post("/fraud-reports", s.handleCreateFraudReport)
+					r.Get("/fraud-reports", requireApproverOrAdmin(s.handleListFraudReports))
+
+					// Realtime ticket (D-13).
+					r.Post("/ws/ticket", s.handleWSTicket)
 				})
 			})
 		})
