@@ -843,7 +843,7 @@ func TestConcurrentClaimOnlyOneWins(t *testing.T) {
 				results[i].err = err
 				return
 			}
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			var buf bytes.Buffer
 			_, err = buf.ReadFrom(resp.Body)
 			results[i] = result{status: resp.StatusCode, body: buf.Bytes(), err: err}
@@ -973,11 +973,7 @@ func TestSafetyEventsFraudReportsAndPush(t *testing.T) {
 	expectCode(t, r, http.StatusForbidden, "FORBIDDEN", "protected list safety")
 	listRes := e.do("GET", "/v1/safety-events?limit=2", nil, team.approver.access, nil)
 	expect(t, listRes, http.StatusOK, "list safety")
-	var page struct {
-		Events     []safety.Event `json:"events"`
-		NextCursor *string        `json:"nextCursor"`
-	}
-	page = decode[struct {
+	page := decode[struct {
 		Events     []safety.Event `json:"events"`
 		NextCursor *string        `json:"nextCursor"`
 	}](t, listRes, "list safety")
@@ -1046,11 +1042,7 @@ func TestSafetyEventsFraudReportsAndPush(t *testing.T) {
 	expectCode(t, r, http.StatusForbidden, "FORBIDDEN", "protected list fraud")
 	frList := e.do("GET", "/v1/fraud-reports", nil, team.admin.access, nil)
 	expect(t, frList, http.StatusOK, "list fraud")
-	var reports struct {
-		Reports    []safety.FraudReport `json:"reports"`
-		NextCursor *string              `json:"nextCursor"`
-	}
-	reports = decode[struct {
+	reports := decode[struct {
 		Reports    []safety.FraudReport `json:"reports"`
 		NextCursor *string              `json:"nextCursor"`
 	}](t, frList, "fraud list")
@@ -1152,11 +1144,7 @@ func TestRealtimeWSTicketOutboxAndCleanup(t *testing.T) {
 
 	tRes := e.do("POST", "/v1/ws/ticket", nil, team.protected.access, nil)
 	expect(t, tRes, http.StatusCreated, "ws ticket")
-	var tk struct {
-		Ticket    string    `json:"ticket"`
-		ExpiresAt time.Time `json:"expiresAt"`
-	}
-	tk = decode[struct {
+	tk := decode[struct {
 		Ticket    string    `json:"ticket"`
 		ExpiresAt time.Time `json:"expiresAt"`
 	}](t, tRes, "ws ticket")
@@ -1166,7 +1154,7 @@ func TestRealtimeWSTicketOutboxAndCleanup(t *testing.T) {
 
 	// Connect with ticket; hello includes current familyVersion.
 	famBefore := decode[family.FamilyView](t, e.do("GET", "/v1/families/me", nil, team.admin.access, nil), "family")
-	conn, _, err := websocket.Dial(ctx, wsURL(e, "?ticket="+tk.Ticket), nil)
+	conn, _, err := websocket.Dial(ctx, wsURL(e, "?ticket="+tk.Ticket), nil) //nolint:bodyclose // coder/websocket owns resp.Body
 	if err != nil {
 		t.Fatalf("ws dial ticket: %v", err)
 	}
@@ -1179,7 +1167,7 @@ func TestRealtimeWSTicketOutboxAndCleanup(t *testing.T) {
 	}
 
 	// Same ticket cannot be reused.
-	_, resp2, err2 := websocket.Dial(ctx, wsURL(e, "?ticket="+tk.Ticket), nil)
+	_, resp2, err2 := websocket.Dial(ctx, wsURL(e, "?ticket="+tk.Ticket), nil) //nolint:bodyclose // coder/websocket owns resp.Body
 	if err2 == nil {
 		t.Fatal("reused ws ticket unexpectedly succeeded")
 	}
@@ -1213,7 +1201,7 @@ func TestRealtimeWSTicketOutboxAndCleanup(t *testing.T) {
 	_ = conn.Close(websocket.StatusNormalClosure, "done")
 
 	// Authorization header auth works too (no ticket).
-	hdrConn, _, err := websocket.Dial(ctx, wsURL(e, ""), &websocket.DialOptions{
+	hdrConn, _, err := websocket.Dial(ctx, wsURL(e, ""), &websocket.DialOptions{ //nolint:bodyclose // coder/websocket owns resp.Body
 		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + team.admin.access}},
 	})
 	if err != nil {
@@ -1236,7 +1224,7 @@ func TestRealtimeWSTicketOutboxAndCleanup(t *testing.T) {
 		Ticket string `json:"ticket"`
 	}](t, expRes, "ticket")
 	e.clk.Advance(31 * time.Second)
-	_, respExp, errExp := websocket.Dial(ctx, wsURL(e, "?ticket="+expTk.Ticket), nil)
+	_, respExp, errExp := websocket.Dial(ctx, wsURL(e, "?ticket="+expTk.Ticket), nil) //nolint:bodyclose // coder/websocket owns resp.Body
 	if errExp == nil {
 		t.Fatal("expired ticket unexpectedly succeeded")
 	}
@@ -1257,7 +1245,7 @@ func TestRealtimeWSTicketOutboxAndCleanup(t *testing.T) {
 	}](t, remRes, "ticket")
 	del := e.do("DELETE", "/v1/members/"+team.approver2.memberID, nil, team.admin.access, nil)
 	expect(t, del, http.StatusNoContent, "remove approver2")
-	_, respRem, errRem := websocket.Dial(ctx, wsURL(e, "?ticket="+remTk.Ticket), nil)
+	_, respRem, errRem := websocket.Dial(ctx, wsURL(e, "?ticket="+remTk.Ticket), nil) //nolint:bodyclose // coder/websocket owns resp.Body
 	if errRem == nil {
 		t.Fatal("ticket for removed member unexpectedly succeeded")
 	}
@@ -1272,5 +1260,29 @@ func TestRealtimeWSTicketOutboxAndCleanup(t *testing.T) {
 	var remainingTickets int
 	if err := e.pool.QueryRow(t.Context(), `SELECT count(*) FROM ws_tickets WHERE expires_at < $1`, e.clk.Now()).Scan(&remainingTickets); err != nil || remainingTickets != 0 {
 		t.Fatalf("expired ws tickets remaining=%d err=%v", remainingTickets, err)
+	}
+
+	// CloseAll closes active sockets and Serve handlers drain (ActiveCount -> 0)
+	// within the graceful-shutdown window.
+	drainConn, _, err := websocket.Dial(ctx, wsURL(e, ""), &websocket.DialOptions{ //nolint:bodyclose // coder/websocket owns resp.Body
+		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + team.admin.access}},
+	})
+	if err != nil {
+		t.Fatalf("ws dial drain: %v", err)
+	}
+	_ = readWSEvent(t, drainConn, ctx)
+	if e.hub.Count() != 1 || e.hub.ActiveCount() < 1 {
+		t.Fatalf("expected active ws: count=%d active=%d", e.hub.Count(), e.hub.ActiveCount())
+	}
+	e.hub.CloseAll()
+	deadline := time.Now().Add(3 * time.Second)
+	for e.hub.ActiveCount() != 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if e.hub.ActiveCount() != 0 {
+		t.Fatalf("ws handlers did not drain: active=%d", e.hub.ActiveCount())
+	}
+	if e.hub.Count() != 0 {
+		t.Fatalf("ws count after CloseAll=%d", e.hub.Count())
 	}
 }

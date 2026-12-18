@@ -60,7 +60,7 @@ func testPool(t *testing.T) *pgxpool.Pool {
 			migrateErr = err
 			return
 		}
-		defer m.Close()
+		defer func() { _, _ = m.Close() }()
 		if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
 			migrateErr = err
 		}
@@ -214,7 +214,7 @@ func (e *testEnv) do(method, path string, body any, token string, h headers) api
 	if err != nil {
 		e.t.Fatalf("%s %s: %v", method, path, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(resp.Body)
 	if err != nil {
 		e.t.Fatalf("read response: %v", err)
@@ -259,7 +259,7 @@ func (e *testEnv) newDevice() *simDevice {
 	if err != nil {
 		e.t.Fatalf("generate key: %v", err)
 	}
-	pub := elliptic.Marshal(elliptic.P256(), key.PublicKey.X, key.PublicKey.Y)
+	pub := rawPubKey(e.t, key)
 	if len(pub) != 65 || pub[0] != 0x04 {
 		e.t.Fatalf("unexpected raw public key length %d", len(pub))
 	}
@@ -272,10 +272,7 @@ func (e *testEnv) newDevice() *simDevice {
 		"locale":     "en",
 	}, "", nil)
 	expect(e.t, r, http.StatusCreated, "register device")
-	var out struct {
-		DeviceID string `json:"deviceId"`
-	}
-	out = decode[struct {
+	out := decode[struct {
 		DeviceID string `json:"deviceId"`
 	}](e.t, r, "register")
 	return &simDevice{key: key, deviceID: out.DeviceID}
@@ -295,11 +292,7 @@ func (e *testEnv) challenge(deviceID string) string {
 	e.t.Helper()
 	r := e.do("POST", "/v1/auth/challenge", map[string]string{"deviceId": deviceID}, "", nil)
 	expect(e.t, r, http.StatusOK, "challenge")
-	var ch struct {
-		Nonce     string    `json:"nonce"`
-		ExpiresAt time.Time `json:"expiresAt"`
-	}
-	ch = decode[struct {
+	ch := decode[struct {
 		Nonce     string    `json:"nonce"`
 		ExpiresAt time.Time `json:"expiresAt"`
 	}](e.t, r, "challenge")
@@ -340,15 +333,12 @@ func TestM1aEndToEnd(t *testing.T) {
 	admin := e.newDevice()
 
 	// Duplicate registration returns the same device id (idempotent).
-	pub := elliptic.Marshal(elliptic.P256(), admin.key.PublicKey.X, admin.key.PublicKey.Y)
+	pub := rawPubKey(t, admin.key)
 	dup := e.do("POST", "/v1/devices", map[string]any{
 		"publicKey": base64.StdEncoding.EncodeToString(pub), "platform": "android",
 	}, "", nil)
 	expect(t, dup, http.StatusOK, "duplicate device registration")
-	var dupOut struct {
-		DeviceID string `json:"deviceId"`
-	}
-	dupOut = decode[struct {
+	dupOut := decode[struct {
 		DeviceID string `json:"deviceId"`
 	}](t, dup, "dup")
 	if dupOut.DeviceID != admin.deviceID {
@@ -589,10 +579,7 @@ func TestM1aEndToEnd(t *testing.T) {
 	if locked.Header.Get("Retry-After") == "" {
 		t.Fatal("423 should include Retry-After")
 	}
-	var lockBody struct {
-		RetryAfterSeconds int `json:"retryAfterSeconds"`
-	}
-	lockBody = decode[struct {
+	lockBody := decode[struct {
 		RetryAfterSeconds int `json:"retryAfterSeconds"`
 	}](t, locked, "locked")
 	if lockBody.RetryAfterSeconds <= 0 {
@@ -634,13 +621,13 @@ func TestM1aEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	tx2, _ := e.pool.Begin(ctx)
-	defer tx2.Rollback(ctx)
+	defer func() { _ = tx2.Rollback(ctx) }()
 	if err := e.authSvc.ConsumeUnlock(ctx, tx2, uuid.MustParse(approver.deviceID), uuid.MustParse(approver.memberID), unlock.UnlockToken); err == nil {
 		t.Fatal("unlock token accepted twice")
 	}
 	// Another member cannot use someone else's unlock token.
 	tx3, _ := e.pool.Begin(ctx)
-	defer tx3.Rollback(ctx)
+	defer func() { _ = tx3.Rollback(ctx) }()
 	if err := e.authSvc.ConsumeUnlock(ctx, tx3, uuid.MustParse(admin.deviceID), uuid.MustParse(admin.memberID), unlock.UnlockToken); err == nil {
 		t.Fatal("unlock token accepted for a different device")
 	}
@@ -1066,7 +1053,7 @@ func (e *testEnv) registerFrom(ip string) apiResp {
 	if err != nil {
 		e.t.Fatalf("key: %v", err)
 	}
-	pub := elliptic.Marshal(elliptic.P256(), key.PublicKey.X, key.PublicKey.Y)
+	pub := rawPubKey(e.t, key)
 	h := headers{}
 	if ip != "" {
 		h["X-Forwarded-For"] = ip
@@ -1088,10 +1075,7 @@ func TestRateLimitRegisterPerIP(t *testing.T) {
 	if r.Header.Get("Retry-After") == "" {
 		t.Fatal("429 should include Retry-After")
 	}
-	var body struct {
-		RetryAfterSeconds int `json:"retryAfterSeconds"`
-	}
-	body = decode[struct {
+	body := decode[struct {
 		RetryAfterSeconds int `json:"retryAfterSeconds"`
 	}](t, r, "rate limited")
 	if body.RetryAfterSeconds < 1 {
@@ -1124,5 +1108,15 @@ func generatePubKey(t *testing.T) []byte {
 	if err != nil {
 		t.Fatalf("key: %v", err)
 	}
-	return elliptic.Marshal(elliptic.P256(), key.PublicKey.X, key.PublicKey.Y)
+	return rawPubKey(t, key)
+}
+
+// rawPubKey encodes a P-256 public key as the 65-byte uncompressed point.
+func rawPubKey(t *testing.T, key *ecdsa.PrivateKey) []byte {
+	t.Helper()
+	raw, err := key.PublicKey.Bytes()
+	if err != nil {
+		t.Fatalf("public key bytes: %v", err)
+	}
+	return raw
 }

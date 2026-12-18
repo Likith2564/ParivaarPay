@@ -53,6 +53,9 @@ type Hub struct {
 	mu       sync.RWMutex
 	families map[uuid.UUID]map[*Client]struct{}
 	closed   bool
+	// active counts Serve handlers still draining (CloseAll clears families but
+	// handlers finish asynchronously; shutdown waits for active to reach 0).
+	active int
 }
 
 func NewHub() *Hub {
@@ -119,11 +122,24 @@ func (h *Hub) Publish(familyID uuid.UUID, ev Event) {
 // connection errors, or the hub shuts down. It blocks; the HTTP handler holds
 // the request context for the lifetime of the socket.
 func (h *Hub) Serve(ctx context.Context, familyID, memberID uuid.UUID, conn *websocket.Conn, hello Event) error {
+	h.mu.Lock()
+	h.active++
+	h.mu.Unlock()
+	defer func() {
+		h.mu.Lock()
+		h.active--
+		h.mu.Unlock()
+	}()
 	c := h.add(familyID, memberID, conn)
 	defer h.remove(c)
 	select {
 	case <-c.done:
-		return conn.Close(websocket.StatusNormalClosure, "closing")
+		if h.isClosed() {
+			_ = conn.CloseNow()
+		} else {
+			_ = conn.Close(websocket.StatusNormalClosure, "closing")
+		}
+		return nil
 	default:
 	}
 	if raw, err := json.Marshal(hello); err == nil {
@@ -147,10 +163,16 @@ func (h *Hub) Serve(ctx context.Context, familyID, memberID uuid.UUID, conn *web
 		select {
 		case <-ctx.Done():
 			c.close()
-			_ = conn.Close(websocket.StatusGoingAway, "server shutdown")
+			_ = conn.CloseNow()
 			return nil
 		case <-c.done:
-			_ = conn.Close(websocket.StatusNormalClosure, "closed")
+			if h.isClosed() {
+				// Graceful shutdown must not wait on a slow peer's close
+				// handshake (coder/websocket Close blocks up to 5 s).
+				_ = conn.CloseNow()
+			} else {
+				_ = conn.Close(websocket.StatusNormalClosure, "closed")
+			}
 			return nil
 		case <-readDone:
 			return nil
@@ -188,7 +210,7 @@ func (h *Hub) CloseAll() {
 	h.families = make(map[uuid.UUID]map[*Client]struct{})
 }
 
-// Count returns active connection count for tests/metrics.
+// Count returns registered connection count for tests/metrics.
 func (h *Hub) Count() int {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -197,4 +219,18 @@ func (h *Hub) Count() int {
 		n += len(set)
 	}
 	return n
+}
+
+// ActiveCount returns the number of Serve handlers still running, including
+// connections closed by CloseAll that are draining.
+func (h *Hub) ActiveCount() int {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.active
+}
+
+func (h *Hub) isClosed() bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.closed
 }

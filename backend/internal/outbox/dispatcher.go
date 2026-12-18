@@ -26,6 +26,8 @@ type Dispatcher struct {
 	Push   push.Sender
 	Logger *slog.Logger
 	Poll   time.Duration
+	// OnDelivered is called after a committed batch with the row count (metrics).
+	OnDelivered func(int)
 }
 
 // Run polls the outbox until ctx is canceled (default every 250 ms, §7).
@@ -125,6 +127,9 @@ func (d *Dispatcher) DispatchOnce(ctx context.Context) (int, error) {
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return delivered, err
+	}
+	if delivered > 0 && d.OnDelivered != nil {
+		d.OnDelivered(delivered)
 	}
 	return delivered, nil
 }

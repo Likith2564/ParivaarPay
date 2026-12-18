@@ -4,7 +4,9 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -15,6 +17,7 @@ import (
 	"parivaarpay/internal/family"
 	"parivaarpay/internal/httpapi"
 	"parivaarpay/internal/jobs"
+	"parivaarpay/internal/metrics"
 	"parivaarpay/internal/outbox"
 	"parivaarpay/internal/platform/clock"
 	"parivaarpay/internal/platform/config"
@@ -57,15 +60,16 @@ func run() error {
 	famSvc := &family.Service{Pool: pool, Clock: clk, Tokens: tokens, BaseURL: cfg.PublicBaseURL}
 	reqSvc := &request.Service{Pool: pool, Clock: clk}
 	hub := realtime.NewHub()
+	reg := metrics.New()
+	reg.SetGauge("parivaarpay_ws_connections", hub.Count)
 	pusher := push.NewStub() // M1b FCM sender stub; swap for real FCM HTTP v1 sender
-	dispatcher := &outbox.Dispatcher{Pool: pool, Clock: clk, Hub: hub, Push: pusher, Logger: log}
+	dispatcher := &outbox.Dispatcher{
+		Pool: pool, Clock: clk, Hub: hub, Push: pusher, Logger: log,
+		OnDelivered: reg.AddOutboxDelivered,
+	}
 
 	// Realtime outbox dispatcher polls every 250 ms (BACKEND §7).
 	go dispatcher.Run(ctx)
-	go func() {
-		<-ctx.Done()
-		hub.CloseAll()
-	}()
 
 	// Scheduled jobs: admin transfer/recovery cool-down (D-11, D-16), request
 	// expiry/locks/unconfirmed (D-7), cleanup/retention (BACKEND §10). Each job
@@ -112,11 +116,34 @@ func run() error {
 			Hub:            hub,
 			Push:           pusher,
 			Outbox:         dispatcher,
+			Metrics:        reg,
+			MetricsToken:   cfg.MetricsToken,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		// Read/WriteTimeout are 0 so long-lived WebSocket connections are not
 		// killed by server-level deadlines; API handlers use context timeouts.
 		IdleTimeout: 60 * time.Second,
+	}
+
+	// Optional separate listener for /metrics (BACKEND §10: bearer token on
+	// the main listener via METRICS_TOKEN, or bind /metrics separately via
+	// METRICS_ADDR).
+	var metricsSrv *http.Server
+	if cfg.MetricsAddr != "" {
+		ln, err := net.Listen("tcp", cfg.MetricsAddr)
+		if err != nil {
+			return err
+		}
+		metricsSrv = &http.Server{
+			Handler:           httpapi.NewMetricsHandler(reg, cfg.MetricsToken),
+			ReadHeaderTimeout: 5 * time.Second,
+		}
+		go func() {
+			log.Info("metrics_started", "addr", cfg.MetricsAddr)
+			if err := metricsSrv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				log.Error("metrics_server_failed", "error_type", fmt.Sprintf("%T", err))
+			}
+		}()
 	}
 
 	errCh := make(chan error, 1)
@@ -137,7 +164,25 @@ func run() error {
 	log.Info("server_stopping")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	return srv.Shutdown(shutdownCtx)
+	// Stop new work, close every WebSocket, then wait for in-flight requests
+	// and WS pump goroutines to drain within the 10 s budget (BACKEND §10).
+	hub.CloseAll()
+	var shutdownErr error
+	if metricsSrv != nil {
+		if err := metricsSrv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			shutdownErr = err
+		}
+	}
+	if err := srv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) && shutdownErr == nil {
+		shutdownErr = err
+	}
+	for hub.ActiveCount() > 0 && shutdownCtx.Err() == nil {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if n := hub.ActiveCount(); n > 0 {
+		log.Warn("ws_drain_incomplete", "active", n)
+	}
+	return shutdownErr
 }
 
 func newLogger(level string) *slog.Logger {

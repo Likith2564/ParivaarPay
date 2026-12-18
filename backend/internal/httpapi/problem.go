@@ -3,7 +3,6 @@
 package httpapi
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -108,7 +107,7 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 
 // readBody reads the request body up to maxRequestBody.
 func readBody(r *http.Request) ([]byte, error) {
-	defer r.Body.Close()
+	defer func() { _ = r.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(r.Body, maxRequestBody+1))
 	if err != nil {
 		return nil, apperr.Invalid("Could not read request body")
@@ -145,5 +144,3 @@ func bearerToken(r *http.Request) (string, bool) {
 	}
 	return tok, true
 }
-
-func (s *Server) ctx(r *http.Request) context.Context { return r.Context() }

@@ -36,7 +36,6 @@ var (
 	pinRE    = regexp.MustCompile(`^\d{4,6}$`)
 	localeRE = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$`)
 	vpaRE    = regexp.MustCompile(`^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$`)
-	uuidRE   = regexp.MustCompile(`^[0-9a-fA-F-]{36}$`)
 )
 
 // Actor is the authenticated caller, resolved from DB on every request.

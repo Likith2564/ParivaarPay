@@ -101,7 +101,6 @@ func Transition(ctx context.Context, tx pgx.Tx, now time.Time, reqID uuid.UUID, 
 	newStatus := r.status
 	status := r.status
 	version := r.version
-	updatedAt := r.updatedAt
 	newCosignedBy := r.cosignedBy
 	var newDecidedByVal *uuid.UUID
 	newDeclineReason := r.declineReasonCode
@@ -412,7 +411,6 @@ func Transition(ctx context.Context, tx pgx.Tx, now time.Time, reqID uuid.UUID, 
 		return getViewTx(ctx, tx, reqID, r.familyID)
 	}
 	version++
-	updatedAt = now
 
 	if _, err := tx.Exec(ctx, `
 		UPDATE payment_requests SET
@@ -422,7 +420,7 @@ func Transition(ctx context.Context, tx pgx.Tx, now time.Time, reqID uuid.UUID, 
 			upi_txn_ref = $9, upi_raw_response = $10,
 			lock_holder_id = $11, locked_at = $12, lock_expires_at = $13, launched_at = $14
 		WHERE id = $1`,
-		reqID, newStatus, version, updatedAt,
+		reqID, newStatus, version, now,
 		newCosignedBy, newDecidedByVal,
 		newDeclineReason, newDeclineNote,
 		newUpiTxnRef, newUpiRaw,

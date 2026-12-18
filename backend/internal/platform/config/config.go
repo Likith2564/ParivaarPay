@@ -18,6 +18,8 @@ type Config struct {
 	JWTSeed        []byte // 32-byte Ed25519 seed
 	PublicBaseURL  string
 	TrustedProxies []string // CIDRs allowed to set X-Forwarded-For (D-6)
+	MetricsToken   string   // bearer token protecting /metrics on the main listener; empty disables it
+	MetricsAddr    string   // optional separate bind address for /metrics (BACKEND §10)
 }
 
 func Load() (Config, error) {
@@ -26,6 +28,8 @@ func Load() (Config, error) {
 		DatabaseURL:   os.Getenv("DATABASE_URL"),
 		LogLevel:      strings.ToLower(env("LOG_LEVEL", "info")),
 		PublicBaseURL: strings.TrimRight(env("PUBLIC_BASE_URL", "http://localhost:8080"), "/"),
+		MetricsToken:  strings.TrimSpace(os.Getenv("METRICS_TOKEN")),
+		MetricsAddr:   strings.TrimSpace(os.Getenv("METRICS_ADDR")),
 	}
 	if raw := strings.TrimSpace(os.Getenv("TRUSTED_PROXIES")); raw != "" {
 		for _, part := range strings.Split(raw, ",") {

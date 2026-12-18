@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate migrate-down run build test lint tidy sqlc
+.PHONY: up down logs migrate migrate-down run build test test-race lint lint-full tidy sqlc
 
 up:
 	docker compose -f infra/docker-compose.yml up -d
@@ -19,8 +19,13 @@ build:
 # -race needs cgo/gcc; CI (Linux) runs `go test -race ./...`.
 test:
 	cd backend && go test ./...
+test-race:
+	cd backend && go test -race ./...
 lint:
 	cd backend && go vet ./...
+# Full linter used by CI (golangci-lint v2, installed outside the repo per ADR-010).
+lint-full:
+	cd backend && golangci-lint run ./...
 tidy:
 	cd backend && go mod tidy
 sqlc:

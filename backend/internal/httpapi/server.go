@@ -14,6 +14,7 @@ import (
 
 	"parivaarpay/internal/auth"
 	"parivaarpay/internal/family"
+	"parivaarpay/internal/metrics"
 	"parivaarpay/internal/outbox"
 	"parivaarpay/internal/platform/clock"
 	"parivaarpay/internal/platform/ratelimit"
@@ -33,6 +34,8 @@ type Deps struct {
 	Hub            *realtime.Hub
 	Push           push.Sender
 	Outbox         *outbox.Dispatcher
+	Metrics        *metrics.Registry // optional; a fresh registry is created when nil
+	MetricsToken   string            // when non-empty, GET /metrics is registered on the main router
 }
 
 type Server struct {
@@ -48,6 +51,7 @@ type Server struct {
 	push    push.Sender
 	outbox  *outbox.Dispatcher
 	lim     *ratelimit.Limiter
+	metrics *metrics.Registry
 	trusted []*net.IPNet
 	baseURL string
 }
@@ -121,6 +125,10 @@ func NewRouter(d Deps) http.Handler {
 	if disp == nil {
 		disp = &outbox.Dispatcher{Pool: d.Pool, Clock: clk, Hub: hub, Push: pusher, Logger: log}
 	}
+	reg := d.Metrics
+	if reg == nil {
+		reg = metrics.New()
+	}
 	s := &Server{
 		pool:    d.Pool,
 		log:     log,
@@ -134,6 +142,7 @@ func NewRouter(d Deps) http.Handler {
 		push:    pusher,
 		outbox:  disp,
 		lim:     lim,
+		metrics: reg,
 		baseURL: d.BaseURL,
 	}
 	for _, c := range d.TrustedProxies {
@@ -144,9 +153,16 @@ func NewRouter(d Deps) http.Handler {
 
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
+	r.Use(s.observeMetrics)
 	r.Use(middleware.Recoverer)
 	r.Use(timeoutExceptWS(15 * time.Second))
 	r.Use(accessLog(log))
+
+	if d.MetricsToken != "" {
+		mh := NewMetricsHandler(reg, d.MetricsToken)
+		r.Method(http.MethodGet, "/metrics", mh)
+		r.Method(http.MethodHead, "/metrics", mh)
+	}
 
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -237,18 +253,45 @@ func NewRouter(d Deps) http.Handler {
 	return r
 }
 
-// accessLog logs method, path, status, duration, request id. Never log query
-// strings, headers or bodies (they may contain invite tokens, VPAs, PINs).
+// observeMetrics records HTTP request counts using chi's route pattern (never
+// the raw path or query), so labels cannot contain tokens, VPAs or ids.
+func (s *Server) observeMetrics(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+		next.ServeHTTP(ww, r)
+		route := chi.RouteContext(r.Context()).RoutePattern()
+		if route == "" {
+			route = "unmatched"
+		}
+		status := ww.Status()
+		if status == 0 {
+			status = http.StatusOK
+		}
+		s.metrics.ObserveHTTP(r.Method, route, status)
+	})
+}
+
+// accessLog logs method, route pattern, status, duration and request id. It
+// never logs raw paths (which may contain invite tokens), query strings,
+// headers or bodies (which may contain VPAs, PINs or other secrets).
 func accessLog(log *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
 			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 			next.ServeHTTP(ww, r)
+			route := chi.RouteContext(r.Context()).RoutePattern()
+			if route == "" {
+				route = "unmatched"
+			}
+			status := ww.Status()
+			if status == 0 {
+				status = http.StatusOK
+			}
 			log.Info("http_request",
 				"method", r.Method,
-				"path", r.URL.Path,
-				"status", ww.Status(),
+				"route", route,
+				"status", status,
 				"duration_ms", time.Since(start).Milliseconds(),
 				"request_id", middleware.GetReqID(r.Context()),
 			)

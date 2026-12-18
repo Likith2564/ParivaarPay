@@ -67,7 +67,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	defer conn.CloseNow()
+	defer func() { _ = conn.CloseNow() }()
 	hello := realtime.Event{
 		Type:     "hello",
 		FamilyID: p.FamilyID,

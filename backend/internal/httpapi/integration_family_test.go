@@ -96,7 +96,7 @@ func TestConcurrentInviteRedeemAtomicity(t *testing.T) {
 				results[i].err = err
 				return
 			}
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			var buf bytes.Buffer
 			_, err = buf.ReadFrom(resp.Body)
 			results[i] = result{status: resp.StatusCode, body: buf.Bytes(), err: err}
@@ -240,7 +240,7 @@ func TestRegisterAcceptsSPKIAndRejectsPrivateKey(t *testing.T) {
 	}
 
 	// Registering the same key as raw point returns the same device.
-	raw := elliptic.Marshal(elliptic.P256(), key.PublicKey.X, key.PublicKey.Y)
+	raw := rawPubKey(t, key)
 	same := e.do("POST", "/v1/devices", map[string]any{
 		"publicKey": base64.StdEncoding.EncodeToString(raw), "platform": "ios",
 	}, "", nil)

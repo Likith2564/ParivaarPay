@@ -273,14 +273,14 @@ Rules: same codes/points as PRODUCT §11.3, with:
 ## 9. Milestones — backend-first split
 
 - **M0-docs (done in this pass):** PRODUCT, review, backend spec, ADRs, CLAUDE.md/AGENTS.md.
-- **M1a — Backend foundations:** repo skeleton, docker-compose Postgres, Makefile, config, migrations (PRODUCT + §5 addendum), `platform` (clock, ids, db), OpenAPI v1 draft, device auth (challenge/token/refresh/reuse/rate-limit), families, invites, members, confirm/remove, admin PIN/unlock, shops, audit log writes. Tests: unit (signature, argon2, invite atomicity), integration (testcontainers: concurrent redeem, removal revocation, token rotation reuse, rate limits).
-- **M1b — Requests & risk:** risk engine + fixtures, request create/list/get/cancel/claim/cosign/launch/result/confirm/release, expiry & lock jobs, idempotency, outbox/WS hub, FCM sender stub interface, push token endpoint, safety-events, fraud-reports, admin transfer/recovery jobs, audit list, OpenAPI finalized + contract tests, concurrency tests (only one claim wins, lock expiry paths).
-- Exit gate: `go test ./...` green with `-race`; OpenAPI validates; every state machine edge tested valid+invalid; risk fixtures pass; `golangci-lint` clean.
+- **M1a (done) – Backend foundations:** repo skeleton, docker-compose Postgres, Makefile, config, migrations (PRODUCT + §5 addendum), `platform` (clock, ids, db), OpenAPI v1 draft, device auth (challenge/token/refresh/reuse/rate-limit), families, invites, members, confirm/remove, admin PIN/unlock, shops, audit log writes. Tests: unit (signature, argon2, invite atomicity), integration (testcontainers: concurrent redeem, removal revocation, token rotation reuse, rate limits).
+- **M1b (done) – Requests & risk:** risk engine + fixtures, request create/list/get/cancel/claim/cosign/launch/result/confirm/release, expiry & lock jobs, idempotency, outbox/WS hub, FCM sender stub interface, push token endpoint, safety-events, fraud-reports, admin transfer/recovery jobs, audit list, OpenAPI finalized + contract tests, concurrency tests (only one claim wins, lock expiry paths).
+- Exit gate (done): `go test ./...` green with `-race` in CI (`.github/workflows/ci.yml`, Postgres 16 service); OpenAPI validates (contract test + local validator); every state machine edge tested valid+invalid; risk fixtures pass; `golangci-lint` v2 clean (`.golangci.yml`); `/metrics` and graceful WS drain implemented and tested.
 
 ---
 
 ## 10. Scheduled jobs & ops
 - Single goroutine scheduler in API process; each job guarded by `pg_advisory_lock(hashtext('job:<name>'))` so a second instance never double-runs. Tick every 15 s (expiry, lock expiry, transfers, recovery, outbox, idempotency cleanup), retention job hourly.
 - Retention (PRODUCT §12.5): requests+safety_events >180 d delete (children cascade); audit >365 d; raw UPI responses nulled after 30 d (`upi_raw_response=NULL`); fraud_reports kept with requests; expired idempotency >24 h; expired auth_challenges/refresh_tokens cleanup.
-- `/healthz` liveness (no DB), `/readyz` DB ping; `/metrics` basic counters (no PII labels), protect with bearer token env `METRICS_TOKEN` or bind separately.
-- Graceful shutdown: stop accepting, drain WS, finish in-flight tx (10 s).
+- `/healthz` liveness (no DB), `/readyz` DB ping; `/metrics` basic counters (no PII labels: HTTP method/route/status, outbox delivered, WS connections), protected with bearer token env `METRICS_TOKEN` on the main listener or bound separately with `METRICS_ADDR`; both empty disables `/metrics`.
+- Graceful shutdown: stop accepting, close WebSockets and wait for handlers to drain, finish in-flight tx (10 s).

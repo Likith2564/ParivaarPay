@@ -33,7 +33,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("migrate init: %v", err)
 	}
-	defer m.Close()
+	defer func() { _, _ = m.Close() }()
 
 	switch os.Args[1] {
 	case "up":

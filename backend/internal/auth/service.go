@@ -160,11 +160,11 @@ func parsePublicKey(b64 string) ([]byte, *ecdsa.PublicKey, error) {
 	}
 	// Canonical form: 65-byte uncompressed P-256 point (0x04 || X || Y).
 	if len(raw) == 65 && raw[0] == 0x04 {
-		x, y := elliptic.Unmarshal(elliptic.P256(), raw)
-		if x == nil || y == nil {
+		pub, perr := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), raw)
+		if perr != nil {
 			return nil, nil, errors.New("point is not on P-256")
 		}
-		return raw, &ecdsa.PublicKey{Curve: elliptic.P256(), X: x, Y: y}, nil
+		return raw, pub, nil
 	}
 	// Also accept base64 DER SubjectPublicKeyInfo (SPKI) carrying a P-256 key,
 	// and canonicalize it to the raw uncompressed point. Private key material
@@ -174,11 +174,11 @@ func parsePublicKey(b64 string) ([]byte, *ecdsa.PublicKey, error) {
 		return nil, nil, errors.New("must be a P-256 public key (65-byte raw point or SPKI)")
 	}
 	ecPub, ok := parsed.(*ecdsa.PublicKey)
-	if !ok || ecPub.Curve != elliptic.P256() || ecPub.X == nil || ecPub.Y == nil {
+	if !ok || ecPub.Curve != elliptic.P256() {
 		return nil, nil, errors.New("must be a P-256 public key")
 	}
-	canonical := elliptic.Marshal(elliptic.P256(), ecPub.X, ecPub.Y)
-	if len(canonical) != 65 || canonical[0] != 0x04 {
+	canonical, berr := ecPub.Bytes()
+	if berr != nil || len(canonical) != 65 || canonical[0] != 0x04 {
 		return nil, nil, errors.New("invalid P-256 public key")
 	}
 	return canonical, ecPub, nil
@@ -258,11 +258,10 @@ func (s *Service) ExchangeToken(ctx context.Context, deviceID uuid.UUID, nonce, 
 	if revokedAt != nil {
 		return TokenPair{}, apperr.Forbidden("DEVICE_REVOKED", "This device has been revoked")
 	}
-	x, y := elliptic.Unmarshal(elliptic.P256(), rawPub)
-	if x == nil || y == nil {
+	pub, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), rawPub)
+	if err != nil {
 		return TokenPair{}, apperr.Unauthorized("UNAUTHENTICATED", "Invalid authentication response")
 	}
-	pub := &ecdsa.PublicKey{Curve: elliptic.P256(), X: x, Y: y}
 	sig, err := decodeSignature(signatureB64)
 	if err != nil || len(sig) < SignatureMinBytes {
 		return TokenPair{}, apperr.Unauthorized("INVALID_SIGNATURE", "Signature verification failed")
