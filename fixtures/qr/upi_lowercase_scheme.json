@@ -1,0 +1,8 @@
+{
+  "kind": "PARSED",
+  "payeeVpa": "shop@paytm",
+  "payeeName": "Shop Name",
+  "isMerchant": true,
+  "merchantCode": "5411",
+  "format": "UPI_URI"
+}

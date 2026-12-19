@@ -1,0 +1,1 @@
+upi://pay?pa=shop@paytm&am=10.999

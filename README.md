@@ -6,7 +6,7 @@ Family-approved UPI payments for elderly parents — with scam-risk signals.
 
 Parents scan a shop QR and say the amount; the parent's phone cannot move money. A family approver sees the request with plain-language risk context, pays from their own UPI app, and the parent's phone confirms in their language.
 
-**Status:** Backend M1 complete (M1a + M1b) — device auth, family lifecycle, payment requests/risk state machine, safety/fraud, WebSocket/outbox/push, OpenAPI contract and CI in place. Next: M2 mobile core flow. See `docs/PRODUCT.md` and `docs/BACKEND.md`.
+**Status:** Backend M1 complete (M1a + M1b) and mobile M2 core flow implemented (Kotlin/Compose Multiplatform, Android). Device-gated M2 exit criterion (real ₹1 payment across two phones) and M0 spikes A/B/C remain manual — see `docs/testing/m2-device-checklist.md` and `docs/testing/upi-compat-matrix.md`. See `docs/PRODUCT.md` and `docs/BACKEND.md`.
 
 ## Documentation
 - [`docs/PRODUCT.md`](docs/PRODUCT.md) — product & architecture spec (source of truth)
@@ -26,10 +26,20 @@ Toolchains live outside the repo to keep `D:\ParivaarPay` clean and `C:` free:
 .\scripts\dev.ps1 migrate     # apply embedded SQL migrations
 .\scripts\dev.ps1 run         # run API on :8080
 .\scripts\dev.ps1 test        # go test ./... (backend)
+.\scripts\dev.ps1 mobile-test # i18n guard + :shared:allTests + :composeApp:testDebugUnitTest
+.\scripts\dev.ps1 mobile-apk  # :androidApp:assembleDebug
+.\scripts\dev.ps1 mobile-install # install debug build on a connected phone
 ```
-`make` targets exist for CI/Linux (`make up migrate run test`).
-CI (`.github/workflows/ci.yml`) runs `go test -race ./...` against Postgres 16 plus `golangci-lint`; `-race` needs cgo/gcc so it runs in CI, not on this Windows machine.
+`make` targets exist for CI/Linux (`make up migrate run test mobile-test mobile-apk`).
+CI (`.github/workflows/ci.yml`) runs `go test -race ./...` against Postgres 16 plus `golangci-lint`; the `mobile` job runs the i18n guard, shared/composeApp tests and the debug APK build. `-race` needs cgo/gcc so it runs in CI, not on this Windows machine.
 `golangci-lint` lives outside the repo at `D:\devtools\golangci-lint` (ADR-010).
+
+Mobile toolchain (installed outside the repo, ADR-010): JDK 21 at
+`D:\devtools\jdk-21.0.13.1+2`, Android SDK at `D:\devtools\android-sdk`,
+Gradle/Android caches at `D:\devcaches\{gradle,android}`. `mobile-env` prints
+the variables; `mobile-test` sets them for you. Debug builds default to
+`http://10.0.2.2:8080` (emulator loopback) and allow cleartext; use
+`http://<PC-LAN-IP>:8080` for physical phones. Release builds require HTTPS.
 Metrics: set `METRICS_TOKEN` for protected `GET /metrics` on the main listener, or `METRICS_ADDR` for a separate metrics bind (both empty disables it).
 
 Troubleshooting Docker CLI on PATH: add
@@ -47,9 +57,15 @@ backend/
     risk/             risk-v1 engine + fixture tests
     auth/ family/ request/ safety/ realtime/ push/ outbox/ metrics/ jobs/ idem/
 fixtures/risk/        shared risk-engine test vectors (12 cases)
+fixtures/qr/          golden QR parser vectors + real-sample instructions
+mobile/
+  shared/             KMP core: money, QR/UPI parsing, API client, repositories, guards
+  composeApp/         Compose Multiplatform UI, theme, i18n, ViewModels (UDF)
+  androidSafety/      neutral on-device safety snapshot + permission flags
+  androidApp/         Android host: MainActivity, scanner, UPI chooser, keystore auth, encrypted session
 infra/docker-compose.yml
 docs/                 spec, review, backend contract, ADRs, api/, testing/
-.github/workflows/    CI (race tests + Postgres 16, golangci-lint)
+.github/workflows/    CI (race tests + Postgres 16, golangci-lint, mobile tests + APK)
 ```
 
 ## What works today

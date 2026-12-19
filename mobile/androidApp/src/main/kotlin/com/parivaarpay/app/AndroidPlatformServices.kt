@@ -1,0 +1,192 @@
+package com.parivaarpay.app
+
+import android.Manifest
+import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.ContactsContract
+import android.speech.tts.TextToSpeech
+import android.widget.Toast
+import androidx.core.content.ContextCompat
+import com.parivaarpay.safety.SafetySnapshotCollector
+import com.parivaarpay.shared.data.DeviceInfo
+import com.parivaarpay.shared.data.PlatformServices
+import com.parivaarpay.shared.data.SafetySnapshot
+import com.parivaarpay.shared.data.SessionStore
+import com.parivaarpay.shared.data.UpiLaunchResult
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * Android binding for the platform capabilities used by Compose screens.
+ * Activity-bound actions (scanner, UPI chooser, dialer, share, FLAG_SECURE)
+ * go through the currently attached [MainActivity].
+ */
+class AndroidPlatformServices(
+    private val app: Application,
+    private val session: SessionStore,
+    private val collector: SafetySnapshotCollector,
+) : PlatformServices {
+
+    @Volatile
+    var host: MainActivity? = null
+
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var pendingSpeech: Pair<String, String>? = null
+
+    override fun deviceInfo(): DeviceInfo = DeviceInfo(
+        model = Build.MODEL ?: "Android",
+        osVersion = Build.VERSION.RELEASE ?: "${Build.VERSION.SDK_INT}",
+        appVersion = BuildConfig.VERSION_NAME,
+        locale = Locale.getDefault().toLanguageTag().ifBlank { "en" },
+    )
+
+    override fun captureSafetySnapshot(qrSource: String): SafetySnapshot = collector.capture(qrSource)
+
+    override fun launchQrScanner(onResult: (String?) -> Unit) {
+        val activity = host
+        if (activity == null) {
+            onResult(null)
+            return
+        }
+        activity.launchScanner(onResult)
+    }
+
+    override fun launchUpiPayment(upiUri: String, onResult: (UpiLaunchResult) -> Unit) {
+        val activity = host
+        if (activity == null) {
+            onResult(UpiLaunchResult.NoUpiApp)
+            return
+        }
+        activity.launchUpi(upiUri, onResult)
+    }
+
+    override fun hasUpiApp(): Boolean {
+        val context = host ?: app
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay"))
+        val resolved = context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        return resolved.isNotEmpty()
+    }
+
+    override fun speak(text: String, localeTag: String) {
+        if (text.isBlank()) return
+        if (tts == null) {
+            pendingSpeech = text to localeTag
+            tts = TextToSpeech(app) { status ->
+                ttsReady = status == TextToSpeech.SUCCESS
+                if (ttsReady) {
+                    pendingSpeech?.let { (pendingText, pendingLocale) ->
+                        speakNow(pendingText, pendingLocale)
+                    }
+                    pendingSpeech = null
+                }
+            }
+        } else if (ttsReady) {
+            speakNow(text, localeTag)
+        } else {
+            pendingSpeech = text to localeTag
+        }
+    }
+
+    private fun speakNow(text: String, localeTag: String) {
+        val engine = tts ?: return
+        engine.language = if (localeTag.startsWith("hi")) Locale("hi", "IN") else Locale("en", "IN")
+        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "parivaarpay")
+    }
+
+    override fun dialByName(name: String?) {
+        val activity = host ?: return
+        val clean = name?.trim().orEmpty()
+        if (clean.isEmpty()) {
+            activity.startDialer(null)
+            return
+        }
+        val granted = ContextCompat.checkSelfPermission(app, Manifest.permission.READ_CONTACTS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            // No contacts access: fall back to opening the dialer so the
+            // approver can pick the contact manually.
+            activity.startDialer(null)
+            return
+        }
+        ioScope.launch {
+            val number = lookupContactNumber(clean)
+            activity.runOnUiThread { activity.startDialer(number) }
+        }
+    }
+
+    /** Looked up on-device only; phone numbers are never stored or uploaded. */
+    private fun lookupContactNumber(displayName: String): String? {
+        val uri = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+        val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER)
+        val selection = "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} = ?"
+        return try {
+            app.contentResolver.query(uri, projection, selection, arrayOf(displayName), null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        } catch (e: SecurityException) {
+            null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    override fun copyToClipboard(label: String, text: String) {
+        val clipboard = app.getSystemService(ClipboardManager::class.java) ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(app, app.getString(R.string.copied), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun shareText(text: String) {
+        val activity = host ?: return
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        runCatching { activity.startActivity(Intent.createChooser(send, null)) }
+    }
+
+    override fun setSecureScreen(enabled: Boolean) {
+        val window = host?.window ?: return
+        if (enabled) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    override fun setAppLocale(languageTag: String) {
+        val tag = if (languageTag.startsWith("hi")) "hi" else "en"
+        androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(
+            androidx.core.os.LocaleListCompat.forLanguageTags(tag),
+        )
+    }
+
+    override fun formatTime(isoTimestamp: String): String {
+        return try {
+            val instant = Instant.parse(isoTimestamp)
+            val locale = if ((session.locale ?: "en").startsWith("hi")) Locale("hi", "IN") else Locale.ENGLISH
+            val formatter = DateTimeFormatter.ofPattern("d MMM, h:mm a", locale)
+            formatter.format(instant.atZone(ZoneId.systemDefault()))
+        } catch (e: Exception) {
+            isoTimestamp
+        }
+    }
+
+    override fun nowMillis(): Long = System.currentTimeMillis()
+}

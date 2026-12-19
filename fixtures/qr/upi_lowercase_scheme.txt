@@ -1,0 +1,1 @@
+UPI://PAY?PA=shop@paytm&PN=Shop+Name&MC=5411&CU=inr

@@ -1,4 +1,4 @@
-.PHONY: up down logs migrate migrate-down run build test test-race lint lint-full tidy sqlc
+.PHONY: up down logs migrate migrate-down run build test test-race lint lint-full tidy sqlc mobile-i18n mobile-test mobile-apk
 
 up:
 	docker compose -f infra/docker-compose.yml up -d
@@ -30,3 +30,11 @@ tidy:
 	cd backend && go mod tidy
 sqlc:
 	cd backend && sqlc generate
+
+# Mobile (KMP/Compose). CI/Linux uses Android SDK + JDK 21 from the runner.
+mobile-i18n:
+	python3 scripts/check_mobile_i18n.py
+mobile-test: mobile-i18n
+	cd mobile && ./gradlew :shared:allTests :composeApp:testDebugUnitTest --console=plain
+mobile-apk:
+	cd mobile && ./gradlew :androidApp:assembleDebug --console=plain

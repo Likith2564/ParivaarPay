@@ -1,0 +1,1 @@
+upi://pay?pn=Shop&am=10

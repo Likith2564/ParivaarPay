@@ -1,0 +1,271 @@
+<resources>
+    <string name="app_name">ParivaarPay</string>
+    <string name="loading">Loading…</string>
+    <string name="retry">Try again</string>
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="confirm">Confirm</string>
+    <string name="done">Done</string>
+    <string name="copied">Copied</string>
+    <string name="close">Close</string>
+    <string name="language_english">English</string>
+    <string name="language_hindi">हिन्दी</string>
+    <string name="language_label">Language</string>
+
+    <!-- Onboarding / mode selection (F-ONB-01) -->
+    <string name="onboarding_title">ParivaarPay</string>
+    <string name="onboarding_subtitle">Family-approved payments, safely.</string>
+    <string name="onboarding_admin">I am setting this up for my family</string>
+    <string name="onboarding_join_protected">Someone is setting this up for me</string>
+    <string name="onboarding_join_approver">I am joining as a helper</string>
+    <string name="onboarding_server_label">Server address</string>
+    <string name="onboarding_server_help">For local testing enter the address of your ParivaarPay server.</string>
+    <string name="onboarding_server_save">Save server</string>
+    <string name="onboarding_server_invalid">Enter a valid address starting with http:// or https://</string>
+    <string name="onboarding_server_saved">Server address saved</string>
+
+    <!-- Admin setup (F-ONB-02..04) -->
+    <string name="admin_setup_title">Set up your family</string>
+    <string name="field_your_name">Your name</string>
+    <string name="field_family_name">Family name</string>
+    <string name="field_admin_pin">Admin PIN (4 to 6 digits)</string>
+    <string name="field_confirm_pin">Confirm Admin PIN</string>
+    <string name="admin_pin_help">This PIN protects settings on Maa’s phone. Do not share it in chat.</string>
+    <string name="btn_create_family">Create family</string>
+    <string name="creating_family">Creating family…</string>
+    <string name="validation_name_required">Enter a name</string>
+    <string name="validation_family_required">Enter a family name</string>
+    <string name="validation_pin_format">PIN must be 4 to 6 digits</string>
+    <string name="validation_pin_mismatch">PINs do not match</string>
+
+    <!-- Recovery code -->
+    <string name="recovery_title">Save your recovery code</string>
+    <string name="recovery_warning">This code is shown only once. Write it down and keep it safe. It is needed to move the admin phone to a new device.</string>
+    <string name="recovery_copy">Copy code</string>
+    <string name="recovery_saved">I have saved this code</string>
+
+    <!-- Join flow -->
+    <string name="join_title_protected">Join as Maa</string>
+    <string name="join_title_approver">Join as a helper</string>
+    <string name="join_instructions">Scan the invite QR shown on the admin’s phone, or paste the invite link.</string>
+    <string name="btn_scan_invite">Scan invite QR</string>
+    <string name="field_invite_link">Invite link or code</string>
+    <string name="field_display_name">Your name</string>
+    <string name="btn_join_family">Join family</string>
+    <string name="joining">Joining…</string>
+    <string name="validation_invite_invalid">Enter a valid invite link or code</string>
+    <string name="validation_display_name_required">Enter a name</string>
+
+    <!-- Pending confirmation (F-FAM-03) -->
+    <string name="pending_title">Waiting for confirmation</string>
+    <string name="pending_message">Ask the family admin to confirm this phone in the ParivaarPay app.</string>
+    <string name="pending_checking">Checking…</string>
+    <string name="pending_you_joined_as">Joining as %1$s</string>
+    <string name="role_admin_label">Admin</string>
+    <string name="role_approver_label">Helper</string>
+    <string name="role_protected_label">Maa</string>
+
+    <!-- Device blocked -->
+    <string name="blocked_title">This phone cannot be used</string>
+    <string name="error_device_revoked">This device has been blocked by the family admin.</string>
+
+    <!-- Maa home (F-PAY-01) -->
+    <string name="maa_greeting">Hello, %1$s</string>
+    <string name="maa_scan_and_pay">Scan and pay</string>
+    <string name="maa_my_shops">My shops</string>
+    <string name="maa_call_admin">Call %1$s</string>
+    <string name="maa_settings">Settings</string>
+    <string name="maa_settings_title">Parent phone settings</string>
+    <string name="maa_settings_pin_prompt">Enter the admin PIN to open settings</string>
+    <string name="maa_settings_unlock">Unlock</string>
+    <string name="maa_settings_language">Change language</string>
+    <string name="maa_settings_current_language">Current language: %1$s</string>
+    <string name="maa_settings_back">Back to Maa mode</string>
+    <string name="maa_settings_language_saved">Language changed</string>
+
+    <!-- Scan + amount (F-PAY-02..05, F-PAY-09..10) -->
+    <string name="scan_not_payment_qr">This is not a payment QR</string>
+    <string name="scan_invalid_qr">This QR code cannot be used</string>
+    <string name="scan_again">Scan again</string>
+    <string name="maa_amount_payee_label">Paying</string>
+    <string name="maa_amount_merchant_badge">Shop</string>
+    <string name="maa_amount_person_badge">Person</string>
+    <string name="maa_amount_ask">Enter amount</string>
+    <string name="maa_amount_fixed">Amount set by QR</string>
+    <string name="maa_amount_limit">Family limit: %1$s</string>
+    <string name="maa_amount_min">Minimum: %1$s</string>
+    <string name="maa_amount_too_low">Enter at least ₹1</string>
+    <string name="maa_amount_too_high">This is more than the family limit of %1$s</string>
+    <string name="maa_amount_below_min">Enter at least %1$s</string>
+    <string name="btn_ask_family">Ask family to pay</string>
+    <string name="sending_request">Sending…</string>
+    <string name="keypad_backspace">⌫</string>
+
+    <!-- Waiting screen (F-PAY-06..08) -->
+    <string name="maa_waiting_title">Waiting for family…</string>
+    <string name="maa_waiting_detail">Ask someone in your family to approve this payment.</string>
+    <string name="maa_waiting_approving">An approver is paying now…</string>
+    <string name="maa_waiting_checking">Checking with family whether the payment went through…</string>
+    <string name="btn_cancel_request">Cancel request</string>
+    <string name="cancelling_request">Cancelling…</string>
+
+    <!-- Paid screen (F-CONF-03..04) -->
+    <string name="maa_paid_title">Payment done</string>
+    <string name="maa_paid_to">paid to %1$s</string>
+    <string name="maa_paid_by_for">Paid by %1$s for %2$s</string>
+    <string name="maa_paid_utr_label">UTR / reference</string>
+    <string name="maa_paid_time_label">Time</string>
+    <string name="maa_paid_spoken">Money sent</string>
+    <string name="maa_paid_done">Done</string>
+
+    <!-- Not paid screen (F-CONF-05) -->
+    <string name="maa_not_paid_title">Payment not done</string>
+    <string name="maa_not_paid_failed">The payment failed in the UPI app.</string>
+    <string name="maa_not_paid_declined">Your family declined this payment.</string>
+    <string name="maa_not_paid_expired">No one approved in time. Please try again or pay cash.</string>
+    <string name="maa_not_paid_cancelled">You cancelled this payment request.</string>
+    <string name="maa_not_paid_spoken">Payment did not go through</string>
+    <string name="maa_not_paid_retry">Try again</string>
+
+    <!-- My shops -->
+    <string name="shops_title">My shops</string>
+    <string name="shops_empty">No saved shops yet. Ask %1$s to add your regular shops.</string>
+    <string name="shops_tap_to_pay">Tap to pay</string>
+
+    <!-- Decline reasons (client localized) -->
+    <string name="decline_SUSPICIOUS">It may be a scam</string>
+    <string name="decline_WRONG_AMOUNT">The amount is wrong</string>
+    <string name="decline_NOT_RECOGNISED">I do not know this payee</string>
+    <string name="decline_DUPLICATE">This is a duplicate</string>
+    <string name="decline_OTHER">Other reason</string>
+
+    <!-- Family mode -->
+    <string name="family_requests_tab">Requests</string>
+    <string name="family_family_tab">Family</string>
+    <string name="no_requests">No payment requests yet.</string>
+    <string name="refresh">Refresh</string>
+    <string name="status_pending">Waiting for approval</string>
+    <string name="status_approving">Paying now</string>
+    <string name="status_paid">Paid</string>
+    <string name="status_failed">Failed</string>
+    <string name="status_unconfirmed">Needs confirmation</string>
+    <string name="status_declined">Declined</string>
+    <string name="status_expired">Expired</string>
+    <string name="status_cancelled">Cancelled</string>
+    <string name="risk_level_green">Low risk</string>
+    <string name="risk_level_yellow">Check carefully</string>
+    <string name="risk_level_red">High risk</string>
+    <string name="risk_points">%1$d points</string>
+    <string name="reason_UNKNOWN_CALL">On a call with an unknown number</string>
+    <string name="reason_WHATSAPP_UNKNOWN_CALL">On a WhatsApp call with an unknown number</string>
+    <string name="reason_UNKNOWN_CALL_LONG">Unknown call has lasted %1$d minutes</string>
+    <string name="reason_INTERNATIONAL_CALL">International call from %1$s</string>
+    <string name="reason_SCREEN_SHARE_APP">A screen-sharing app was used recently</string>
+    <string name="reason_PERSON_NOT_SHOP">Paying a person, not a shop</string>
+    <string name="reason_NEW_PAYEE">First payment to this payee</string>
+    <string name="reason_AMOUNT_UNUSUAL">Amount is %1$s times the usual amount</string>
+    <string name="reason_LARGE_AMOUNT">Large amount (₹10,000 or more)</string>
+    <string name="reason_NIGHT_TIME">Late night payment at %1$d:00</string>
+    <string name="reason_QR_FROM_IMAGE">QR taken from an image, not camera</string>
+    <string name="reason_VERIFIED_INSTITUTION_CALL">Caller looks like a verified institution</string>
+    <string name="reason_SAVED_SHOP">Saved shop</string>
+    <string name="reason_unknown">Risk signal</string>
+    <string name="request_merchant_badge">Shop</string>
+    <string name="request_person_badge">Person</string>
+    <string name="request_requested_by">%1$s wants to pay</string>
+    <string name="request_time">Requested at %1$s</string>
+    <string name="request_paid_at">Paid at %1$s</string>
+    <string name="request_utr">UTR: %1$s</string>
+    <string name="btn_pay_with_upi">Pay with UPI app</string>
+    <string name="btn_call_maa">Call %1$s</string>
+    <string name="btn_call_maa_first">Call %1$s first</string>
+    <string name="btn_pay_anyway">Pay anyway</string>
+    <string name="btn_decline">Decline</string>
+    <string name="btn_cosign">Give OK</string>
+    <string name="btn_cosign_needed">Needs another helper’s OK</string>
+    <string name="btn_release_lock">Release</string>
+    <string name="btn_confirm_yes">Yes, it went through</string>
+    <string name="btn_confirm_no">No, it did not</string>
+    <string name="btn_confirm_unsure">Not sure</string>
+    <string name="confirm_dialog_title">Did the payment go through?</string>
+    <string name="confirm_dialog_body">The UPI app did not give a clear result. Please check and confirm.</string>
+    <string name="decline_dialog_title">Why are you declining?</string>
+    <string name="decline_note_hint">Note (optional)</string>
+    <string name="btn_submit_decline">Decline request</string>
+    <string name="lock_held_by">%1$s is paying…</string>
+    <string name="lock_holder_you">You are paying…</string>
+    <string name="red_gate_wait">You can pay anyway in %1$d seconds</string>
+    <string name="red_gate_call_hint">Call Maa first to unlock paying</string>
+    <string name="unconfirmed_prompt">Did this payment go through?</string>
+    <string name="upi_no_app_title">No UPI app found</string>
+    <string name="upi_no_app_body">Install a UPI app, or copy the UPI ID and amount and pay manually.</string>
+    <string name="btn_copy_details">Copy UPI ID and amount</string>
+    <string name="payee_vpa_label">UPI ID</string>
+    <string name="cosign_done">Approved for payment</string>
+
+    <!-- Family tab -->
+    <string name="family_members_title">Family members</string>
+    <string name="family_rules_limit">Per-payment limit: %1$s</string>
+    <string name="btn_confirm_member">Confirm</string>
+    <string name="member_pending_chip">Waiting for confirmation</string>
+    <string name="member_device_label">%1$s · %2$s</string>
+    <string name="btn_invite_approver">Invite helper</string>
+    <string name="btn_invite_protected">Invite Maa</string>
+    <string name="invite_title_approver">Invite a helper</string>
+    <string name="invite_title_protected">Invite Maa</string>
+    <string name="invite_instructions">Show this QR on this phone, or share the link. It works once and expires in 24 hours.</string>
+    <string name="invite_expires">Expires %1$s</string>
+    <string name="btn_copy_link">Copy link</string>
+    <string name="btn_share_link">Share link</string>
+    <string name="please_wait">Please wait…</string>
+
+    <!-- Generic error labels (localized client-side) -->
+    <string name="error_generic">Something went wrong. Please try again.</string>
+    <string name="error_network">Cannot reach the server. Check the connection and try again.</string>
+    <string name="error_validation_failed">Please check the details and try again.</string>
+    <string name="error_unauthenticated">Please sign in again.</string>
+    <string name="error_token_expired">Session expired. Please try again.</string>
+    <string name="error_token_stale">Session changed. Please try again.</string>
+    <string name="error_token_reused">This phone was signed out for safety. Please set up again.</string>
+    <string name="error_challenge_invalid">Could not verify this phone. Please try again.</string>
+    <string name="error_invalid_signature">Could not verify this phone. Please try again.</string>
+    <string name="error_invalid_pin">Wrong admin PIN.</string>
+    <string name="error_invalid_unlock_token">Unlock expired. Enter the PIN again.</string>
+    <string name="error_invalid_recovery_code">Wrong recovery code.</string>
+    <string name="error_recovery_invalid">Recovery request is not valid.</string>
+    <string name="error_recovery_not_found">Recovery request not found.</string>
+    <string name="error_recovery_pending">A recovery is already pending.</string>
+    <string name="error_recovery_unavailable">Recovery is not available.</string>
+    <string name="error_forbidden">This action is not allowed for this account.</string>
+    <string name="error_device_not_found">This device is not registered. Please try again.</string>
+    <string name="error_not_found">Not found.</string>
+    <string name="error_member_not_found">Family member not found.</string>
+    <string name="error_shop_not_found">Shop not found.</string>
+    <string name="error_invite_invalid">This invite is not valid.</string>
+    <string name="error_invite_expired">This invite has expired. Ask for a new one.</string>
+    <string name="error_invite_already_redeemed">This invite was already used.</string>
+    <string name="error_already_in_family">This phone is already in a family.</string>
+    <string name="error_member_limit_reached">The family already has the maximum number of members.</string>
+    <string name="error_invite_limit_reached">Too many invites. Try again later.</string>
+    <string name="error_last_admin">The family needs an admin.</string>
+    <string name="error_transfer_pending">An admin transfer is already pending.</string>
+    <string name="error_target_not_eligible">That member cannot become admin.</string>
+    <string name="error_no_pending_transfer">No admin transfer is pending.</string>
+    <string name="error_already_cosigned">This request is already approved.</string>
+    <string name="error_cosign_required">This request needs another helper’s OK first.</string>
+    <string name="error_cosign_not_required">This request does not need a second OK.</string>
+    <string name="error_lock_held">Another family member is paying this request right now.</string>
+    <string name="error_lock_expired">The payment lock expired. Please try again.</string>
+    <string name="error_already_approving">An approver is paying this request right now.</string>
+    <string name="error_invalid_transition">This request can no longer be changed.</string>
+    <string name="error_snapshot_stale">The safety check timed out. Please try again.</string>
+    <string name="error_shop_exists">This shop is already saved.</string>
+    <string name="error_idempotency_key_required">Request could not be sent safely. Please try again.</string>
+    <string name="error_idempotency_key_reused">Request conflict. Please try again.</string>
+    <string name="error_idempotency_in_progress">Request is already being processed.</string>
+    <string name="error_admin_pin_locked">Too many wrong PINs. Try again later.</string>
+    <string name="error_rate_limited">Too many attempts. Please wait and try again.</string>
+    <string name="error_method_not_allowed">This action is not supported.</string>
+    <string name="error_not_ready">Server is starting up. Please try again.</string>
+    <string name="error_internal">Server error. Please try again.</string>
+</resources>

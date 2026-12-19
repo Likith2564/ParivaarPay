@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- M2: snapshot collector only. Call screening/usage/notification collectors land in M4. -->
+</manifest>

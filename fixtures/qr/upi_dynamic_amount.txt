@@ -1,0 +1,1 @@
+upi://pay?pa=sharma.store@okaxis&pn=Sharma%20General%20Store&am=1200.50&mam=100.00&cu=INR&mc=5411&tr=TXN123&tn=ParivaarPay%2012345678

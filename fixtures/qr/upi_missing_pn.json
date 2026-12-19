@@ -1,0 +1,8 @@
+{
+  "kind": "PARSED",
+  "payeeVpa": "maa.help@ybl",
+  "payeeName": "maa.help",
+  "amountPaise": 2500,
+  "isMerchant": false,
+  "format": "UPI_URI"
+}

@@ -1,0 +1,1 @@
+upi://pay?pa=good@paytm&pa=evil@paytm&am=10

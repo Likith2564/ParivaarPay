@@ -1,0 +1,10 @@
+{
+  "kind": "PARSED",
+  "payeeVpa": "sharma.store@okaxis",
+  "payeeName": "Sharma General Store",
+  "amountPaise": 120000,
+  "minAmountPaise": null,
+  "isMerchant": true,
+  "merchantCode": "5411",
+  "format": "EMVCO_TLV"
+}

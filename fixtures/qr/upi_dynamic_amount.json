@@ -1,0 +1,12 @@
+{
+  "kind": "PARSED",
+  "payeeVpa": "sharma.store@okaxis",
+  "payeeName": "Sharma General Store",
+  "amountPaise": 120050,
+  "minAmountPaise": 10000,
+  "isMerchant": true,
+  "merchantCode": "5411",
+  "txnRef": "TXN123",
+  "note": "ParivaarPay 12345678",
+  "format": "UPI_URI"
+}

@@ -1,0 +1,1 @@
+upi://pay?pa=maa.help@ybl&am=25.00

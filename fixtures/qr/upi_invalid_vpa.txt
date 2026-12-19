@@ -1,0 +1,1 @@
+upi://pay?pa=not-a-vpa&pn=Shop

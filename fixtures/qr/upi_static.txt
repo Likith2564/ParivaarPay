@@ -1,0 +1,1 @@
+upi://pay?pa=sharma.store@okaxis&pn=Sharma%20General%20Store&mc=5411&tr=TXN123&tn=Groceries&cu=INR

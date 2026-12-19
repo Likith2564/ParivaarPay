@@ -1,0 +1,1 @@
+upi://pay?pa=rahul@okhdfcbank&pn=Rahul&mc=0000&am=1&cu=INR

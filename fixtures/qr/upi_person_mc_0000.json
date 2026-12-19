@@ -1,0 +1,10 @@
+{
+  "kind": "PARSED",
+  "payeeVpa": "rahul@okhdfcbank",
+  "payeeName": "Rahul",
+  "amountPaise": 100,
+  "minAmountPaise": null,
+  "isMerchant": false,
+  "merchantCode": "0000",
+  "format": "UPI_URI"
+}

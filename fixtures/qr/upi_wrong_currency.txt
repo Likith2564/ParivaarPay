@@ -1,0 +1,1 @@
+upi://pay?pa=shop@paytm&pn=Shop&am=10&cu=USD

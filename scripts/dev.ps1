@@ -1,7 +1,8 @@
 #requires -Version 5.1
 # ParivaarPay local dev helper (Windows). Usage:
 #   .\scripts\dev.ps1 up | down | migrate | run | test | env
-param([Parameter(Position=0)][ValidateSet('up','down','logs','migrate','migrate-down','run','build','test','env')][string]$Command = 'env')
+#   .\scripts\dev.ps1 mobile-env | mobile-test | mobile-apk | mobile-install
+param([Parameter(Position=0)][ValidateSet('up','down','logs','migrate','migrate-down','run','build','test','env','mobile-env','mobile-test','mobile-apk','mobile-install')][string]$Command = 'env')
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -42,5 +43,27 @@ switch ($Command) {
   # -race needs cgo (gcc); run it in CI on Linux. On Windows run plain go test.
   'test'         { Push-Location $backend; try { go test ./... } finally { Pop-Location } }
   'env'          { "GOPATH=$env:GOPATH`nGOMODCACHE=$env:GOMODCACHE`nGOCACHE=$env:GOCACHE`nDATABASE_URL=$env:DATABASE_URL" }
+  { $_ -like 'mobile-*' } {
+    # Mobile toolchain stays under D:\devtools; caches under D:\devcaches (ADR-010).
+    $jdk = 'D:\devtools\jdk-21.0.13.1+2'
+    $sdk = 'D:\devtools\android-sdk'
+    $env:JAVA_HOME = $jdk
+    $env:ANDROID_HOME = $sdk
+    $env:ANDROID_SDK_ROOT = $sdk
+    $env:ANDROID_USER_HOME = 'D:\devcaches\android'
+    $env:GRADLE_USER_HOME = 'D:\devcaches\gradle'
+    $env:Path = "$jdk\bin;$sdk\platform-tools;$env:Path"
+    $python = if (Test-Path 'C:\Python313\python.exe') { 'C:\Python313\python.exe' } else { 'python' }
+    $mobile = Join-Path $root 'mobile'
+    switch ($Command) {
+      'mobile-env' { "JAVA_HOME=$env:JAVA_HOME`nANDROID_HOME=$env:ANDROID_HOME`nGRADLE_USER_HOME=$env:GRADLE_USER_HOME`nANDROID_USER_HOME=$env:ANDROID_USER_HOME" }
+      'mobile-test' {
+        & $python (Join-Path $root 'scripts\check_mobile_i18n.py'); if ($LASTEXITCODE) { break }
+        Push-Location $mobile; try { .\gradlew.bat :shared:allTests :composeApp:testDebugUnitTest --console=plain } finally { Pop-Location }
+      }
+      'mobile-apk' { Push-Location $mobile; try { .\gradlew.bat :androidApp:assembleDebug --console=plain } finally { Pop-Location } }
+      'mobile-install' { Push-Location $mobile; try { .\gradlew.bat :androidApp:installDebug --console=plain } finally { Pop-Location } }
+    }
+  }
 }
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
