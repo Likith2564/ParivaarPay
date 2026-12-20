@@ -6,9 +6,16 @@ import com.parivaarpay.shared.data.AuthRepository
 import com.parivaarpay.shared.data.DeviceInfo
 import com.parivaarpay.shared.data.DeviceSigner
 import com.parivaarpay.shared.data.FamilyRepository
+import com.parivaarpay.shared.data.InMemoryOutboxStore
 import com.parivaarpay.shared.data.InMemorySessionStore
 import com.parivaarpay.shared.data.PlatformServices
+import com.parivaarpay.shared.data.PushRepository
+import com.parivaarpay.shared.data.RealtimeChannel
+import com.parivaarpay.shared.data.RealtimeEvent
+import com.parivaarpay.shared.data.RealtimeResync
+import com.parivaarpay.shared.data.RequestOutbox
 import com.parivaarpay.shared.data.RequestRepository
+import com.parivaarpay.shared.data.ResyncReason
 import com.parivaarpay.shared.data.SafetySnapshot
 import com.parivaarpay.shared.data.UpiLaunchResult
 import com.parivaarpay.shared.domain.Roles
@@ -24,10 +31,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -140,6 +152,7 @@ private fun requestJson(
     id: String = "req-1",
     requesterId: String = "mem-maa",
     status: String = "PENDING",
+    version: Int = 1,
     riskLevel: String = "GREEN",
     riskScore: Int = 10,
     riskReasons: String = "[]",
@@ -171,11 +184,43 @@ private fun requestJson(
     return """
         {"id":"$id","shortId":"AB12CD","familyId":"fam-1","requesterId":"$requesterId",
          "payeeVpa":"$payeeVpa","payeeName":"$payeeName","isMerchant":$isMerchant,
-         "amountPaise":$amountPaise,"qrSource":"CAMERA","status":"$status","version":1,
+         "amountPaise":$amountPaise,"qrSource":"CAMERA","status":"$status","version":$version,
          "riskScore":$riskScore,"riskLevel":"$riskLevel","riskReasons":$riskReasons,
          "riskEngineVersion":"risk-v1","createdAt":"2026-01-01T00:00:00Z","expiresAt":"2026-01-02T00:00:00Z",
          "updatedAt":"2026-01-01T00:01:00Z"$extras}
     """.trimIndent()
+}
+
+private class FakeRealtimeChannel : RealtimeChannel {
+    private val _events = MutableSharedFlow<RealtimeEvent>(extraBufferCapacity = 64)
+    private val _resyncs = MutableSharedFlow<RealtimeResync>(extraBufferCapacity = 32)
+    private val _connected = MutableStateFlow(false)
+    override val events: SharedFlow<RealtimeEvent> = _events
+    override val resyncs: SharedFlow<RealtimeResync> = _resyncs
+    override val connected: StateFlow<Boolean> = _connected
+    var enabledFlag = false
+    var foregroundFlag = false
+    var nudges = 0
+
+    override fun setForeground(foreground: Boolean) {
+        foregroundFlag = foreground
+    }
+
+    override fun setEnabled(enabled: Boolean) {
+        enabledFlag = enabled
+    }
+
+    override fun nudge() {
+        nudges++
+    }
+
+    fun emit(event: RealtimeEvent) {
+        _events.tryEmit(event)
+    }
+
+    fun resync(reason: ResyncReason = ResyncReason.HELLO) {
+        _resyncs.tryEmit(RealtimeResync(reason))
+    }
 }
 
 private class Harness(
@@ -183,11 +228,15 @@ private class Harness(
     val platform: FakePlatform,
     val seen: SeenLog,
     val container: AppContainer,
+    val realtime: FakeRealtimeChannel,
+    val outboxStore: InMemoryOutboxStore,
 )
 
 private fun harness(
     session: InMemorySessionStore = InMemorySessionStore("http://test"),
     platform: FakePlatform = FakePlatform(),
+    realtime: FakeRealtimeChannel = FakeRealtimeChannel(),
+    outboxRetryBaseMs: Long = 2_000L,
     route: (SeenRequest) -> Pair<Int, String>,
 ): Harness {
     val seen = SeenLog()
@@ -214,6 +263,14 @@ private fun harness(
         override fun signChallengeBase64(message: String): String = "SIG"
     }
     val auth = AuthRepository(api, signer, session) { DeviceInfo("Pixel", "15", "0.2.0", "en") }
+    val outboxStore = InMemoryOutboxStore()
+    val outbox = RequestOutbox(
+        api = api,
+        store = outboxStore,
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        nowMillis = { platform.nowMillis() },
+        retryBaseMs = outboxRetryBaseMs,
+    )
     val container = AppContainer(
         session = session,
         platform = platform,
@@ -221,8 +278,11 @@ private fun harness(
         auth = auth,
         family = FamilyRepository(api, session),
         requests = RequestRepository(api),
+        realtime = realtime,
+        outbox = outbox,
+        push = PushRepository(api),
     )
-    return Harness(session, platform, seen, container)
+    return Harness(session, platform, seen, container, realtime, outboxStore)
 }
 
 private fun deviceAuthRoutes(req: SeenRequest): Pair<Int, String>? = when {
@@ -938,5 +998,200 @@ class ViewModelTest {
         // Sanity check the helper used by ViewModelTest expectations.
         val uri = UpiUriBuilder.build("shop@upi", "Corner Shop", 25_000L, "AB12CD")
         assertTrue(uri.contains("am=250.00"))
+    }
+
+    // ---------------------------------------------------------------------
+    // M3: realtime WebSocket + durable outbox (PRODUCT §8.6, §13, D-13)
+    // ---------------------------------------------------------------------
+
+    private fun requestUpdatedEvent(
+        id: String = "req-1",
+        status: String,
+        version: Int,
+        requesterId: String = "mem-maa",
+        lockHolderId: String? = null,
+    ): RealtimeEvent {
+        val data = buildMap {
+            put("requestId", JsonPrimitive(id))
+            put("status", JsonPrimitive(status))
+            put("version", JsonPrimitive(version))
+            put("requesterId", JsonPrimitive(requesterId))
+            if (lockHolderId != null) put("lockHolderId", JsonPrimitive(lockHolderId))
+        }
+        return RealtimeEvent(
+            type = "request.updated",
+            familyId = "fam-1",
+            entityId = id,
+            version = version,
+            data = JsonObject(data),
+        )
+    }
+
+    @Test
+    fun maaRealtimeLockHolderThenPaidUpdatesWithoutPolling() = runTest {
+        val session = InMemorySessionStore("http://test").apply {
+            deviceId = "dev-1"
+            accessToken = "a1"
+            refreshToken = "r1"
+            memberId = "mem-maa"
+            memberRole = Roles.PROTECTED
+            locale = "en"
+        }
+        var serverStatus = "PENDING"
+        var serverVersion = 1
+        val h = harness(session) { req ->
+            when {
+                req.method == "GET" && req.path == "/v1/families/me" -> 200 to familyJson(
+                    listOf(
+                        memberJson("mem-admin", "ADMIN", name = "Rahul"),
+                        memberJson("mem-maa", "PROTECTED", deviceId = "dev-1", name = "Maa"),
+                        memberJson("mem-priya", "APPROVER", name = "Priya"),
+                    ),
+                )
+                req.method == "GET" && req.path == "/v1/shops" -> 200 to """{"shops":[]}"""
+                req.method == "POST" && req.path == "/v1/requests" -> 200 to requestJson()
+                req.method == "GET" && req.path == "/v1/requests/req-1" -> 200 to requestJson(
+                    status = serverStatus,
+                    version = serverVersion,
+                    lockHolderId = if (serverStatus == "APPROVING") "mem-priya" else null,
+                    lockHolderDisplayName = if (serverStatus == "APPROVING") "Priya" else null,
+                    decidedBy = if (serverStatus == "PAID") "mem-admin" else null,
+                    upiTxnRef = if (serverStatus == "PAID") "UTR-WS" else null,
+                )
+                else -> 404 to """{"code":"NOT_FOUND"}"""
+            }
+        }
+        val vm = MaaViewModel(h.container, "mem-maa", vmScope())
+        vm.start()
+        waitUntil("home") { vm.state.value.screen is MaaScreen.Home }
+        vm.handleScanned("upi://pay?pa=shop@upi&pn=Corner%20Shop&am=250&cu=INR")
+        vm.submitRequest()
+        waitUntil("waiting") { vm.state.value.screen is MaaScreen.Waiting && vm.state.value.activeRequest != null }
+
+        serverStatus = "APPROVING"
+        serverVersion = 2
+        h.realtime.emit(requestUpdatedEvent(status = "APPROVING", version = 2, lockHolderId = "mem-priya"))
+        waitUntil("lock holder via ws") {
+            vm.state.value.activeRequest?.status == "APPROVING" &&
+                vm.state.value.activeRequest?.lockHolderId == "mem-priya"
+        }
+        assertEquals("Priya", vm.memberName(vm.state.value.activeRequest?.lockHolderId))
+
+        serverStatus = "PAID"
+        serverVersion = 3
+        h.realtime.emit(requestUpdatedEvent(status = "PAID", version = 3))
+        waitUntil("paid via ws") {
+            vm.state.value.screen is MaaScreen.Paid && vm.state.value.activeRequest?.upiTxnRef == "UTR-WS"
+        }
+        assertEquals("mem-admin", vm.state.value.activeRequest?.decidedBy)
+
+        // Duplicate/stale frames are ignored.
+        h.realtime.emit(requestUpdatedEvent(status = "APPROVING", version = 2, lockHolderId = "mem-priya"))
+        withContext(Dispatchers.Default) { delay(50) }
+        assertIs<MaaScreen.Paid>(vm.state.value.screen)
+    }
+
+    @Test
+    fun familyRealtimeShowsLockHolderAndPaidAndResyncsOnHello() = runTest {
+        val platform = FakePlatform()
+        val session = familySession()
+        var serverStatus = "PENDING"
+        var serverVersion = 1
+        val h = harness(session, platform) { req ->
+            when {
+                req.method == "GET" && req.path == "/v1/families/me" -> 200 to familyJson(
+                    listOf(
+                        memberJson("mem-admin", "ADMIN", name = "Rahul"),
+                        memberJson("mem-maa", "PROTECTED", deviceId = "dev-2", name = "Maa"),
+                        memberJson("mem-priya", "APPROVER", name = "Priya"),
+                    ),
+                )
+                req.method == "GET" && req.path == "/v1/requests" -> 200 to """{"requests":[${requestJson(
+                    status = serverStatus,
+                    version = serverVersion,
+                    lockHolderId = if (serverStatus == "APPROVING") "mem-priya" else null,
+                )}]}"""
+                req.method == "GET" && req.path == "/v1/requests/req-1" -> 200 to requestJson(
+                    status = serverStatus,
+                    version = serverVersion,
+                    lockHolderId = if (serverStatus == "APPROVING") "mem-priya" else null,
+                )
+                else -> 404 to """{"code":"NOT_FOUND"}"""
+            }
+        }
+        val vm = FamilyViewModel(h.container, "mem-admin", vmScope())
+        vm.start()
+        waitUntil("family loaded") { !vm.state.value.loading && vm.state.value.requests.size == 1 }
+        vm.selectRequest("req-1")
+
+        serverStatus = "APPROVING"
+        serverVersion = 2
+        h.realtime.emit(requestUpdatedEvent(status = "APPROVING", version = 2, lockHolderId = "mem-priya"))
+        waitUntil("lock via ws") {
+            vm.state.value.selected?.status == "APPROVING" &&
+                vm.state.value.selected?.lockHolderId == "mem-priya"
+        }
+        assertEquals("Priya", vm.memberName(vm.state.value.selected?.lockHolderId))
+
+        val callsBeforeResync = h.seen.count { it.method == "GET" }
+        h.realtime.resync()
+        waitUntil("resync refetched") { h.seen.count { it.method == "GET" } > callsBeforeResync }
+        waitUntil("selected kept fresh") { vm.state.value.selected?.status == "APPROVING" }
+
+        serverStatus = "PAID"
+        serverVersion = 3
+        h.realtime.emit(requestUpdatedEvent(status = "PAID", version = 3))
+        waitUntil("paid via ws") { vm.state.value.selected?.status == "PAID" }
+    }
+
+    @Test
+    fun maaOutboxQueuesOfflineCreateAndRetriesWithSameIdempotencyKey() = runTest {
+        val session = InMemorySessionStore("http://test").apply {
+            deviceId = "dev-1"
+            accessToken = "a1"
+            refreshToken = "r1"
+            memberId = "mem-maa"
+            memberRole = Roles.PROTECTED
+            locale = "en"
+        }
+        var failCreate = true
+        val h = harness(session, outboxRetryBaseMs = 50L) { req ->
+            when {
+                req.method == "GET" && req.path == "/v1/families/me" -> 200 to maaFamily()
+                req.method == "GET" && req.path == "/v1/shops" -> 200 to """{"shops":[]}"""
+                req.method == "POST" && req.path == "/v1/requests" ->
+                    if (failCreate) {
+                        503 to """{"code":"NOT_READY","status":503,"detail":"starting"}"""
+                    } else {
+                        200 to requestJson()
+                    }
+                else -> 404 to """{"code":"NOT_FOUND"}"""
+            }
+        }
+        val vm = MaaViewModel(h.container, "mem-maa", vmScope())
+        vm.start()
+        waitUntil("home") { vm.state.value.screen is MaaScreen.Home }
+        vm.handleScanned("upi://pay?pa=shop@upi&pn=Corner%20Shop&am=250&cu=INR")
+        vm.submitRequest()
+        waitUntil("queued offline") {
+            val s = vm.state.value.screen
+            s is MaaScreen.Waiting && s.queued && vm.state.value.activeRequest == null
+        }
+        val queued = h.outboxStore.loadAll()
+        assertEquals(1, queued.size)
+        val key = queued.single().idempotencyKey
+        assertTrue(key.isNotBlank())
+
+        failCreate = false
+        waitUntil("created after retry") {
+            val s = vm.state.value.screen
+            s is MaaScreen.Waiting && !s.queued && vm.state.value.activeRequest?.id == "req-1"
+        }
+        assertTrue(h.outboxStore.loadAll().isEmpty())
+        val postKeys = h.seen
+            .filter { it.method == "POST" && it.path == "/v1/requests" }
+            .map { it.idempotencyKey }
+        assertTrue(postKeys.size >= 2)
+        assertTrue(postKeys.all { it == key })
     }
 }

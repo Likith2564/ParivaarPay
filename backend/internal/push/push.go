@@ -1,7 +1,6 @@
-// Package push defines the FCM sender boundary (PRODUCT §9.5). Push is
-// best-effort; Postgres and WebSocket are the source of truth. The M1b
-// implementation is an in-process stub; a real FCM HTTP v1 sender can replace
-// Sender without touching callers.
+// Package push defines the FCM sender boundary (PRODUCT §9.5; docs/BACKEND.md
+// §1, §9). Push is best-effort; Postgres and WebSocket are the source of truth.
+// Messages are data-only so the app owns display and localization.
 package push
 
 import (
@@ -16,8 +15,16 @@ type Message struct {
 	HighPriority bool
 }
 
+// Result reports per-message delivery outcome. InvalidTokens are registration
+// tokens that FCM rejected permanently and callers should drop.
+type Result struct {
+	Delivered     int
+	Failed        int
+	InvalidTokens []string
+}
+
 type Sender interface {
-	Send(ctx context.Context, msg Message) error
+	Send(ctx context.Context, msg Message) (Result, error)
 }
 
 // Stub records sends in memory for tests and logs nothing (no tokens/PII).
@@ -28,7 +35,7 @@ type Stub struct {
 
 func NewStub() *Stub { return &Stub{} }
 
-func (s *Stub) Send(_ context.Context, msg Message) error {
+func (s *Stub) Send(_ context.Context, msg Message) (Result, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cp := Message{
@@ -40,7 +47,7 @@ func (s *Stub) Send(_ context.Context, msg Message) error {
 		cp.Data[k] = v
 	}
 	s.sent = append(s.sent, cp)
-	return nil
+	return Result{Delivered: len(msg.Tokens)}, nil
 }
 
 func (s *Stub) Sent() []Message {

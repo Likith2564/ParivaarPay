@@ -434,6 +434,7 @@ func Transition(ctx context.Context, tx pgx.Tx, now time.Time, reqID uuid.UUID, 
 	}
 	eventData := map[string]any{
 		"requestId": reqID.String(), "status": newStatus, "version": version,
+		"requesterId": r.requesterID.String(),
 	}
 	if newLockHolder != nil {
 		eventData["lockHolderId"] = newLockHolder.String()

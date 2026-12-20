@@ -10,6 +10,24 @@ val apiBaseUrl: String = providers.gradleProperty("parivaarpay.apiBaseUrl")
     .orElse("http://10.0.2.2:8080")
     .get()
 
+// Firebase/FCM is optional at build time: pass values via Gradle properties or
+// environment variables instead of committing google-services.json
+// (PRODUCT §17.3). Empty values disable FCM gracefully at runtime.
+fun firebaseValue(prop: String, env: String): String =
+    providers.gradleProperty(prop)
+        .orElse(providers.environmentVariable(env))
+        .orElse("")
+        .get()
+        .let { if (it.contains("PENDING") || it.contains("REPLACE")) "" else it }
+
+fun kotlinString(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+val fcmProjectId = firebaseValue("parivaarpay.firebase.projectId", "PARIVAARPAY_FIREBASE_PROJECT_ID")
+val fcmApplicationId = firebaseValue("parivaarpay.firebase.applicationId", "PARIVAARPAY_FIREBASE_APPLICATION_ID")
+val fcmApiKey = firebaseValue("parivaarpay.firebase.apiKey", "PARIVAARPAY_FIREBASE_API_KEY")
+val fcmSenderId = firebaseValue("parivaarpay.firebase.gcmSenderId", "PARIVAARPAY_FIREBASE_GCM_SENDER_ID")
+
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
@@ -23,9 +41,13 @@ android {
         applicationId = "com.parivaarpay.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0-m2"
+        versionCode = 3
+        versionName = "0.3.0-m3"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        buildConfigField("String", "FCM_PROJECT_ID", kotlinString(fcmProjectId))
+        buildConfigField("String", "FCM_APPLICATION_ID", kotlinString(fcmApplicationId))
+        buildConfigField("String", "FCM_API_KEY", kotlinString(fcmApiKey))
+        buildConfigField("String", "FCM_SENDER_ID", kotlinString(fcmSenderId))
     }
     buildFeatures {
         compose = true
@@ -70,4 +92,5 @@ dependencies {
     implementation(libs.camerax.lifecycle)
     implementation(libs.camerax.view)
     implementation(libs.mlkit.barcode)
+    implementation(libs.firebase.messaging)
 }

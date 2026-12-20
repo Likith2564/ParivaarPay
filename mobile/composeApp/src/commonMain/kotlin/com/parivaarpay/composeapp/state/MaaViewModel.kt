@@ -2,15 +2,19 @@ package com.parivaarpay.composeapp.state
 
 import com.parivaarpay.shared.data.ApiException
 import com.parivaarpay.shared.data.AppContainer
+import com.parivaarpay.shared.data.CreateOutcome
 import com.parivaarpay.shared.data.CreateRequestRequest
 import com.parivaarpay.shared.data.FamilyLookup
 import com.parivaarpay.shared.data.FamilyView
 import com.parivaarpay.shared.data.Member
+import com.parivaarpay.shared.data.OutboxResult
 import com.parivaarpay.shared.data.PaymentRequest
+import com.parivaarpay.shared.data.RealtimeEvent
 import com.parivaarpay.shared.data.Shop
 import com.parivaarpay.shared.data.randomUuid
 import com.parivaarpay.shared.domain.Money
 import com.parivaarpay.shared.domain.RequestStatus
+import com.parivaarpay.shared.domain.RequestStatuses
 import com.parivaarpay.shared.domain.RiskLevels
 import com.parivaarpay.shared.domain.Validation
 import com.parivaarpay.shared.domain.qr.QrParseResult
@@ -18,10 +22,13 @@ import com.parivaarpay.shared.domain.qr.QrParser
 import com.parivaarpay.shared.domain.upi.UpiOutcome
 import com.parivaarpay.shared.domain.upi.UpiResult
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class MaaPayee(
     val vpa: String,
@@ -47,7 +54,11 @@ sealed interface MaaScreen {
         val errorCode: String? = null,
     ) : MaaScreen
 
-    data class Waiting(val cancelling: Boolean = false, val errorCode: String? = null) : MaaScreen
+    data class Waiting(
+        val cancelling: Boolean = false,
+        val errorCode: String? = null,
+        val queued: Boolean = false,
+    ) : MaaScreen
     data object Paid : MaaScreen
     data class NotPaid(val status: String) : MaaScreen
     data object Shops : MaaScreen
@@ -62,6 +73,8 @@ data class MaaUiState(
     val adminName: String? = null,
     val shops: List<Shop> = emptyList(),
     val activeRequest: PaymentRequest? = null,
+    val lastPaid: PaymentRequest? = null,
+    val queuedOperationId: String? = null,
     val loadErrorCode: String? = null,
 )
 
@@ -83,8 +96,14 @@ class MaaViewModel(
     private var cancelling = false
     private var refreshingActive = false
     private var unlocking = false
+    private var realtimeStarted = false
+    private var outboxStarted = false
+    private val outboxMutex = Mutex()
+    private var earlyOutboxResult: OutboxResult? = null
 
     fun start() {
+        startRealtime()
+        startOutbox()
         scope.launch {
             _state.value = _state.value.copy(screen = MaaScreen.Loading, loadErrorCode = null)
             try {
@@ -92,18 +111,144 @@ class MaaViewModel(
                 val me = FamilyLookup.member(view, memberId) ?: FamilyLookup.me(view, container.session.deviceId)
                 val admin = FamilyLookup.admin(view)
                 val shops = runCatching { familyRepo.listShops(forMemberId = me?.id ?: memberId) }.getOrDefault(emptyList())
-                _state.value = MaaUiState(
-                    screen = MaaScreen.Home(),
-                    family = view,
-                    me = me,
-                    adminName = admin?.displayName,
-                    shops = shops,
-                    loadErrorCode = null,
-                )
+                val lastPaid = runCatching {
+                    repo.listRequests(limit = 10).requests.firstOrNull { it.status == RequestStatuses.PAID }
+                }.getOrNull()
+                val pendingOp = container.outbox.pendingOperations().firstOrNull()
+                outboxMutex.withLock {
+                    // An outbox worker already running from a previous screen or
+                    // process may finish before this load completes.
+                    val early = earlyOutboxResult
+                    earlyOutboxResult = null
+                    val earlyCreated = early as? OutboxResult.Created
+                    val earlyFailed = early as? OutboxResult.Failed
+                    val targetScreen = when {
+                        earlyCreated != null ->
+                            screenForStatus(earlyCreated.request.status, hasActive = true) ?: MaaScreen.Waiting()
+                        pendingOp != null -> MaaScreen.Waiting(queued = true)
+                        earlyFailed != null -> MaaScreen.Waiting(errorCode = earlyFailed.errorCode)
+                        else -> MaaScreen.Home()
+                    }
+                    _state.value = MaaUiState(
+                        screen = targetScreen,
+                        family = view,
+                        me = me,
+                        adminName = admin?.displayName,
+                        shops = shops,
+                        activeRequest = earlyCreated?.request,
+                        lastPaid = lastPaid,
+                        queuedOperationId = pendingOp?.id,
+                        loadErrorCode = null,
+                    )
+                }
+                if (pendingOp != null) {
+                    // Flush a queued request left from a previous process. The
+                    // result collector is already subscribed above.
+                    container.outbox.start()
+                    container.outbox.kick()
+                }
             } catch (e: ApiException) {
                 _state.value = _state.value.copy(screen = MaaScreen.Home(), loadErrorCode = e.code)
             } catch (e: Exception) {
                 _state.value = _state.value.copy(screen = MaaScreen.Home(), loadErrorCode = "NETWORK")
+            }
+        }
+    }
+
+    private fun startRealtime() {
+        if (realtimeStarted) return
+        realtimeStarted = true
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            container.realtime.events.collect { event -> onRealtimeEvent(event) }
+        }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            container.realtime.resyncs.collect {
+                val state = _state.value
+                when (val screen = state.screen) {
+                    is MaaScreen.Home -> refreshHome()
+                    is MaaScreen.Waiting -> if (!screen.queued) refreshActive()
+                    else -> Unit
+                }
+            }
+        }
+    }
+
+    private fun onRealtimeEvent(event: RealtimeEvent) {
+        if (event.type != "request.updated") return
+        val active = _state.value.activeRequest ?: return
+        val requestId = event.stringData("requestId") ?: event.entityId ?: return
+        if (requestId != active.id) return
+        val status = event.stringData("status") ?: return
+        val version = event.intData("version") ?: event.version
+        if (version <= active.version) return
+        val holder = event.stringData("lockHolderId")
+        val updated = active.copy(
+            status = status,
+            version = version,
+            lockHolderId = holder,
+            lockHolderDisplayName = active.lockHolderDisplayName?.takeIf {
+                holder != null && active.lockHolderId == holder
+            },
+        )
+        // Render Paid/Not-paid and lock holder immediately from the WS frame,
+        // then refresh full details (decidedBy, UTR, updatedAt) from REST.
+        applyActiveUpdate(updated)
+        fetchActive(active.id)
+    }
+
+    private fun fetchActive(id: String) {
+        scope.launch {
+            try {
+                val full = repo.getRequest(id)
+                if (_state.value.activeRequest?.id == id) applyActiveUpdate(full)
+            } catch (e: Exception) {
+                // WS partial state remains; polling/reconnect will retry.
+            }
+        }
+    }
+
+    private fun startOutbox() {
+        if (outboxStarted) return
+        outboxStarted = true
+        // Subscribe before any queued operation can be flushed or retried.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            container.outbox.results.collect { result ->
+                outboxMutex.withLock { onOutboxResultLocked(result) }
+            }
+        }
+    }
+
+    private fun onOutboxResultLocked(result: OutboxResult) {
+        val state = _state.value
+        val opId = state.queuedOperationId
+        if (opId == null) {
+            if (state.screen is MaaScreen.Loading) {
+                earlyOutboxResult = result
+                return
+            }
+            if (result is OutboxResult.Created && state.screen is MaaScreen.Home) {
+                _state.value = state.copy(
+                    activeRequest = result.request,
+                    screen = screenForStatus(result.request.status, hasActive = true) ?: MaaScreen.Waiting(),
+                )
+            }
+            return
+        }
+        if (opId != result.operationId) return
+        when (result) {
+            is OutboxResult.Created -> {
+                _state.value = state.copy(
+                    queuedOperationId = null,
+                    activeRequest = result.request,
+                    screen = screenForStatus(result.request.status, hasActive = true) ?: MaaScreen.Waiting(),
+                )
+            }
+            is OutboxResult.Failed -> {
+                _state.value = state.copy(
+                    queuedOperationId = null,
+                    activeRequest = null,
+                    screen = MaaScreen.Waiting(queued = false, errorCode = result.errorCode),
+                )
             }
         }
     }
@@ -117,9 +262,19 @@ class MaaViewModel(
                 val me = FamilyLookup.member(view, memberId)
                 val admin = FamilyLookup.admin(view)
                 val shops = runCatching { familyRepo.listShops(forMemberId = me?.id ?: memberId) }.getOrDefault(emptyList())
+                val lastPaid = runCatching {
+                    repo.listRequests(limit = 10).requests.firstOrNull { it.status == RequestStatuses.PAID }
+                }.getOrNull()
                 val s = _state.value
                 if (s.screen is MaaScreen.Home) {
-                    _state.value = s.copy(family = view, me = me, adminName = admin?.displayName, shops = shops, loadErrorCode = null)
+                    _state.value = s.copy(
+                        family = view,
+                        me = me,
+                        adminName = admin?.displayName,
+                        shops = shops,
+                        lastPaid = lastPaid,
+                        loadErrorCode = null,
+                    )
                 }
             } catch (e: Exception) {
                 // Keep showing cached home data.
@@ -128,7 +283,7 @@ class MaaViewModel(
     }
 
     fun goHome() {
-        _state.value = _state.value.copy(screen = MaaScreen.Home(), activeRequest = null)
+        _state.value = _state.value.copy(screen = MaaScreen.Home(), activeRequest = null, queuedOperationId = null)
         refreshHome()
     }
 
@@ -230,6 +385,14 @@ class MaaViewModel(
         )
     }
 
+    fun onAmountClear() {
+        val screen = _state.value.screen as? MaaScreen.Amount ?: return
+        if (screen.payee.fixedAmountPaise != null) return
+        _state.value = _state.value.copy(
+            screen = screen.copy(digits = "", validationKey = null, errorCode = null),
+        )
+    }
+
     fun amountPaise(screen: MaaScreen.Amount): Long? =
         screen.payee.fixedAmountPaise ?: Money.parseWholeRupeesToPaise(screen.digits)
 
@@ -258,23 +421,33 @@ class MaaViewModel(
         scope.launch {
             try {
                 val snapshot = container.platform.captureSafetySnapshot(screen.payee.qrSource)
-                val request = repo.createRequest(
-                    CreateRequestRequest(
-                        payeeVpa = screen.payee.vpa,
-                        payeeName = screen.payee.name,
-                        payeeMcc = screen.payee.mcc,
-                        isMerchant = screen.payee.isMerchant,
-                        shopId = screen.payee.shopId,
-                        amountPaise = amount,
-                        qrSource = screen.payee.qrSource,
-                        snapshot = snapshot,
-                    ),
-                    idempotencyKey = screen.idempotencyKey,
+                val request = CreateRequestRequest(
+                    payeeVpa = screen.payee.vpa,
+                    payeeName = screen.payee.name,
+                    payeeMcc = screen.payee.mcc,
+                    isMerchant = screen.payee.isMerchant,
+                    shopId = screen.payee.shopId,
+                    amountPaise = amount,
+                    qrSource = screen.payee.qrSource,
+                    snapshot = snapshot,
                 )
-                _state.value = _state.value.copy(
-                    activeRequest = request,
-                    screen = screenForStatus(request.status, hasActive = true) ?: MaaScreen.Waiting(),
-                )
+                when (val outcome = container.outbox.create(request, screen.idempotencyKey)) {
+                    is CreateOutcome.Created -> {
+                        val created = outcome.request
+                        _state.value = _state.value.copy(
+                            activeRequest = created,
+                            queuedOperationId = null,
+                            screen = screenForStatus(created.status, hasActive = true) ?: MaaScreen.Waiting(),
+                        )
+                    }
+                    is CreateOutcome.Queued -> {
+                        _state.value = _state.value.copy(
+                            activeRequest = null,
+                            queuedOperationId = outcome.operationId,
+                            screen = MaaScreen.Waiting(queued = true),
+                        )
+                    }
+                }
             } catch (e: ApiException) {
                 val current = _state.value.screen as? MaaScreen.Amount ?: return@launch
                 if (e.code == "SNAPSHOT_STALE") {
@@ -312,7 +485,8 @@ class MaaViewModel(
     fun refreshActive() {
         val active = _state.value.activeRequest ?: return
         if (refreshingActive) return
-        if (_state.value.screen !is MaaScreen.Waiting) return
+        val screen = _state.value.screen
+        if (screen !is MaaScreen.Waiting || screen.queued) return
         refreshingActive = true
         scope.launch {
             try {
@@ -332,10 +506,14 @@ class MaaViewModel(
 
     private fun applyActiveUpdate(updated: PaymentRequest) {
         val current = _state.value
-        if (current.activeRequest?.id != updated.id) return
+        val active = current.activeRequest ?: return
+        if (active.id != updated.id) return
+        // A late poll response from before a WS transition must never regress.
+        if (updated.version < active.version) return
         val target = screenForStatus(updated.status, hasActive = true)
         _state.value = current.copy(
             activeRequest = updated,
+            queuedOperationId = if (target != null) null else current.queuedOperationId,
             screen = when {
                 target != null -> target
                 current.screen is MaaScreen.Waiting -> MaaScreen.Waiting(errorCode = null)
@@ -345,9 +523,16 @@ class MaaViewModel(
     }
 
     fun cancelActiveRequest() {
-        val active = _state.value.activeRequest ?: return
+        val state = _state.value
+        val screen = state.screen as? MaaScreen.Waiting ?: return
+        if (screen.queued) {
+            state.queuedOperationId?.let { container.outbox.cancel(it) }
+            _state.value = state.copy(screen = MaaScreen.Home(), activeRequest = null, queuedOperationId = null)
+            refreshHome()
+            return
+        }
+        val active = state.activeRequest ?: return
         if (cancelling) return
-        val screen = _state.value.screen as? MaaScreen.Waiting ?: return
         cancelling = true
         _state.value = _state.value.copy(screen = screen.copy(cancelling = true, errorCode = null))
         scope.launch {
@@ -384,7 +569,7 @@ class MaaViewModel(
     }
 
     fun closeNotPaid() {
-        _state.value = _state.value.copy(screen = MaaScreen.Home(), activeRequest = null)
+        _state.value = _state.value.copy(screen = MaaScreen.Home(), activeRequest = null, queuedOperationId = null)
         refreshHome()
     }
 
@@ -436,7 +621,11 @@ class MaaViewModel(
     }
 
     fun setLanguage(tag: String) {
-        val normalized = if (tag.startsWith("hi")) "hi" else "en"
+        val normalized = when {
+            tag.startsWith("hi") -> "hi"
+            tag.startsWith("kn") -> "kn"
+            else -> "en"
+        }
         val screen = _state.value.screen as? MaaScreen.Settings ?: return
         if (screen.languageSaving) return
         _state.value = _state.value.copy(screen = screen.copy(languageSaving = true, errorCode = null))
@@ -469,6 +658,8 @@ class MaaViewModel(
     fun currentLanguage(): String = container.session.locale ?: "en"
 
     fun formatTime(isoTimestamp: String): String = container.platform.formatTime(isoTimestamp)
+
+    fun todayLabel(): String = container.platform.todayLabel()
 
     fun memberName(id: String?): String {
         if (id == null) return ""

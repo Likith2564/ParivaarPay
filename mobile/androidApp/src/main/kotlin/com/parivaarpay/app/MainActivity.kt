@@ -1,14 +1,17 @@
 package com.parivaarpay.app
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.ui.platform.ComposeView
+import androidx.core.app.ActivityCompat
 import com.parivaarpay.composeapp.AppRoot
 import com.parivaarpay.shared.data.UpiLaunchResult
 
@@ -49,10 +52,36 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    override fun onStart() {
+        super.onStart()
+        runCatching { (application as? ParivaarPayApp)?.container?.realtime?.setForeground(true) }
+        runCatching { (application as? ParivaarPayApp)?.container?.outbox?.kick() }
+    }
+
+    override fun onStop() {
+        runCatching { (application as? ParivaarPayApp)?.container?.realtime?.setForeground(false) }
+        super.onStop()
+    }
+
     override fun onDestroy() {
         val platform = (application as? ParivaarPayApp)?.container?.platform as? AndroidPlatformServices
         if (platform?.host === this) platform.host = null
         super.onDestroy()
+    }
+
+    /** Android 13+ runtime permission for local push notifications. */
+    fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        ActivityCompat.requestPermissions(
+            this,
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            REQUEST_POST_NOTIFICATIONS,
+        )
+    }
+
+    private companion object {
+        const val REQUEST_POST_NOTIFICATIONS = 1001
     }
 
     fun launchScanner(callback: (String?) -> Unit) {

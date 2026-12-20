@@ -10,6 +10,7 @@
     <string name="close">Close</string>
     <string name="language_english">English</string>
     <string name="language_hindi">हिन्दी</string>
+    <string name="language_kannada">ಕನ್ನಡ</string>
     <string name="language_label">Language</string>
 
     <!-- Onboarding / mode selection (F-ONB-01) -->
@@ -70,7 +71,7 @@
     <string name="error_device_revoked">This device has been blocked by the family admin.</string>
 
     <!-- Maa home (F-PAY-01) -->
-    <string name="maa_greeting">Hello, %1$s</string>
+    <string name="maa_greeting">Namaste, %1$s</string>
     <string name="maa_scan_and_pay">Scan and pay</string>
     <string name="maa_my_shops">My shops</string>
     <string name="maa_call_admin">Call %1$s</string>
@@ -106,13 +107,14 @@
     <string name="maa_waiting_detail">Ask someone in your family to approve this payment.</string>
     <string name="maa_waiting_approving">An approver is paying now…</string>
     <string name="maa_waiting_checking">Checking with family whether the payment went through…</string>
+    <string name="maa_waiting_queued">No network right now. Your request will be sent automatically when you are back online.</string>
     <string name="btn_cancel_request">Cancel request</string>
     <string name="cancelling_request">Cancelling…</string>
 
     <!-- Paid screen (F-CONF-03..04) -->
-    <string name="maa_paid_title">Payment done</string>
+    <string name="maa_paid_title">Payment successful</string>
     <string name="maa_paid_to">paid to %1$s</string>
-    <string name="maa_paid_by_for">Paid by %1$s for %2$s</string>
+    <string name="maa_paid_by_for">%1$s for %2$s</string>
     <string name="maa_paid_utr_label">UTR / reference</string>
     <string name="maa_paid_time_label">Time</string>
     <string name="maa_paid_spoken">Money sent</string>
@@ -268,4 +270,32 @@
     <string name="error_method_not_allowed">This action is not supported.</string>
     <string name="error_not_ready">Server is starting up. Please try again.</string>
     <string name="error_internal">Server error. Please try again.</string>
+    <string name="cd_read_aloud">Read aloud</string>
+    <string name="cd_back">Go back</string>
+    <string name="cd_close">Close</string>
+    <string name="keypad_clear">C</string>
+    <string name="maa_home_scan_subtitle">Point at any shop QR code</string>
+    <string name="maa_home_tip">Tip: Scanning a QR never sends money by itself.</string>
+    <string name="maa_last_payment">Last payment</string>
+    <string name="maa_waiting_asking">Asking %1$s to pay?</string>
+    <string name="maa_waiting_please_wait">Please wait a moment.</string>
+    <string name="maa_paid_paid_by_label">Paid by</string>
+    <string name="maa_paid_proof_title">Payment proof</string>
+    <string name="family_mode_eyebrow">Family Pay</string>
+    <string name="family_needs_approval">Needs your approval (%1$d)</string>
+    <string name="family_recent_activity">Recent activity</string>
+    <string name="btn_review_pay">Review &amp; pay</string>
+    <string name="request_detail_title">Approval request</string>
+    <string name="request_score">Score %1$d/100</string>
+    <string name="btn_pay_anyway_countdown">Pay anyway (%1$s)</string>
+    <string name="red_gate_unlocked">You checked with the family. You can pay now.</string>
+    <string name="onboarding_choose_role">How will you use ParivaarPay?</string>
+    <string name="onboarding_server_advanced">Server settings</string>
+    <string name="onboarding_admin_desc">Create your family, invite Maa and helpers, and approve payments.</string>
+    <string name="onboarding_join_protected_desc">Use the invite from your family to set up this phone.</string>
+    <string name="onboarding_join_approver_desc">Join with an invite to help approve family payments.</string>
+    <string name="admin_setup_subtitle">You will be the family admin. You can add Maa and helpers next.</string>
+    <string name="recovery_code_label">Recovery code</string>
+    <string name="family_rules_title">Family rules</string>
+    <string name="or_divider">or</string>
 </resources>

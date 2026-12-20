@@ -4,12 +4,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import com.parivaarpay.composeapp.generated.resources.Res
 import com.parivaarpay.composeapp.generated.resources.*
-import com.parivaarpay.composeapp.theme.BrandYellow
-import com.parivaarpay.composeapp.theme.BrandYellowSoft
-import com.parivaarpay.composeapp.theme.BrandGreen
-import com.parivaarpay.composeapp.theme.BrandGreenSoft
-import com.parivaarpay.composeapp.theme.BrandRed
-import com.parivaarpay.composeapp.theme.BrandRedSoft
+import com.parivaarpay.composeapp.theme.BorderSubtle
+import com.parivaarpay.composeapp.theme.InfoBlueBg
+import com.parivaarpay.composeapp.theme.InfoBlueBorder
+import com.parivaarpay.composeapp.theme.InfoBlueText
+import com.parivaarpay.composeapp.theme.RiskGreenBg
+import com.parivaarpay.composeapp.theme.RiskGreenBorder
+import com.parivaarpay.composeapp.theme.RiskGreenText
+import com.parivaarpay.composeapp.theme.RiskRedBg
+import com.parivaarpay.composeapp.theme.RiskRedBorder
+import com.parivaarpay.composeapp.theme.RiskRedText
+import com.parivaarpay.composeapp.theme.RiskYellowBg
+import com.parivaarpay.composeapp.theme.RiskYellowBorder
+import com.parivaarpay.composeapp.theme.RiskYellowText
+import com.parivaarpay.composeapp.theme.SurfaceSubtle
+import com.parivaarpay.composeapp.theme.TextSecondary
 import com.parivaarpay.shared.domain.DeclineCodes
 import com.parivaarpay.shared.domain.MemberStatuses
 import com.parivaarpay.shared.domain.RequestStatuses
@@ -124,12 +133,21 @@ fun riskLevelText(level: String): String = when (level) {
     else -> stringResource(Res.string.risk_level_green)
 }
 
-data class RiskPalette(val background: Color, val foreground: Color)
+data class RiskPalette(val background: Color, val border: Color, val foreground: Color)
 
 fun riskPalette(level: String): RiskPalette = when (level) {
-    RiskLevels.RED -> RiskPalette(BrandRedSoft, BrandRed)
-    RiskLevels.YELLOW -> RiskPalette(BrandYellowSoft, BrandYellow)
-    else -> RiskPalette(BrandGreenSoft, BrandGreen)
+    RiskLevels.RED -> RiskPalette(RiskRedBg, RiskRedBorder, RiskRedText)
+    RiskLevels.YELLOW -> RiskPalette(RiskYellowBg, RiskYellowBorder, RiskYellowText)
+    else -> RiskPalette(RiskGreenBg, RiskGreenBorder, RiskGreenText)
+}
+
+/** Pairing for request statuses (always shown with icon + label, never color alone). */
+fun statusPalette(status: String): RiskPalette = when (status) {
+    RequestStatuses.PAID -> RiskPalette(RiskGreenBg, RiskGreenBorder, RiskGreenText)
+    RequestStatuses.FAILED, RequestStatuses.DECLINED -> RiskPalette(RiskRedBg, RiskRedBorder, RiskRedText)
+    RequestStatuses.UNCONFIRMED -> RiskPalette(RiskYellowBg, RiskYellowBorder, RiskYellowText)
+    RequestStatuses.PENDING, RequestStatuses.APPROVING -> RiskPalette(InfoBlueBg, InfoBlueBorder, InfoBlueText)
+    else -> RiskPalette(SurfaceSubtle, BorderSubtle, TextSecondary)
 }
 
 @Composable

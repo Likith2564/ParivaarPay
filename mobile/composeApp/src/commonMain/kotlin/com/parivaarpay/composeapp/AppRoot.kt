@@ -14,6 +14,7 @@ import com.parivaarpay.composeapp.state.MaaViewModel
 import com.parivaarpay.composeapp.theme.ParivaarPayTheme
 import com.parivaarpay.composeapp.ui.AdminSetupScreen
 import com.parivaarpay.composeapp.ui.BlockedScreen
+import com.parivaarpay.composeapp.ui.BrandSplash
 import com.parivaarpay.composeapp.ui.FamilyModeRoot
 import com.parivaarpay.composeapp.ui.FatalScreen
 import com.parivaarpay.composeapp.ui.JoinScreen
@@ -34,13 +35,18 @@ fun AppRoot(container: AppContainer) {
     val scope = rememberCoroutineScope()
     val appVm = remember(container) { AppViewModel(container, scope) }
     LaunchedEffect(appVm) { appVm.start() }
-    DisposableEffect(Unit) {
-        onDispose { container.platform.setSecureScreen(false) }
-    }
     val state by appVm.state.collectAsState()
+    val realtimeEnabled = state is AppState.Ready
+    LaunchedEffect(realtimeEnabled) { container.realtime.setEnabled(realtimeEnabled) }
+    DisposableEffect(Unit) {
+        onDispose {
+            container.realtime.setEnabled(false)
+            container.platform.setSecureScreen(false)
+        }
+    }
     when (val s = state) {
         AppState.Loading -> ParivaarPayTheme {
-            LoadingView()
+            BrandSplash()
         }
         is AppState.Onboarding -> ParivaarPayTheme { OnboardingScreen(s, appVm) }
         is AppState.AdminSetup -> ParivaarPayTheme { AdminSetupScreen(s, appVm) }
@@ -50,6 +56,10 @@ fun AppRoot(container: AppContainer) {
         AppState.Blocked -> ParivaarPayTheme { BlockedScreen() }
         is AppState.Fatal -> ParivaarPayTheme { FatalScreen(s, appVm) }
         is AppState.Ready -> {
+            LaunchedEffect(s.memberId) {
+                container.platform.syncPushToken()
+                container.platform.ensureNotificationPermission()
+            }
             if (s.role == Roles.PROTECTED) {
                 val maaVm = remember(s.memberId) { MaaViewModel(container, s.memberId, scope) }
                 LaunchedEffect(maaVm) { maaVm.start() }

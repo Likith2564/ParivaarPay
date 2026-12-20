@@ -95,9 +95,19 @@ def main() -> int:
         COMPOSE_RES / "values-hi" / "strings.xml",
     )
     errors += check_locale_pair(
+        "composeApp-kn",
+        COMPOSE_RES / "values" / "strings.xml",
+        COMPOSE_RES / "values-kn" / "strings.xml",
+    )
+    errors += check_locale_pair(
         "androidApp",
         ANDROID_RES / "values" / "strings.xml",
         ANDROID_RES / "values-hi" / "strings.xml",
+    )
+    errors += check_locale_pair(
+        "androidApp-kn",
+        ANDROID_RES / "values" / "strings.xml",
+        ANDROID_RES / "values-kn" / "strings.xml",
     )
     errors += check_hardcoded_strings()
     if errors:

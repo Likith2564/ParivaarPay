@@ -10,6 +10,7 @@
     <string name="close">बंद करें</string>
     <string name="language_english">English</string>
     <string name="language_hindi">हिन्दी</string>
+    <string name="language_kannada">कन्नड़</string>
     <string name="language_label">भाषा</string>
 
     <!-- Onboarding / mode selection (F-ONB-01) -->
@@ -106,13 +107,14 @@
     <string name="maa_waiting_detail">परिवार में किसी से कहें कि वे इस भुगतान को मंज़ूर करें।</string>
     <string name="maa_waiting_approving">कोई भुगतान कर रहा है…</string>
     <string name="maa_waiting_checking">परिवार से जाँच हो रही है कि भुगतान हुआ या नहीं…</string>
+    <string name="maa_waiting_queued">अभी नेटवर्क नहीं है। ऑनलाइन होते ही आपका अनुरोध अपने आप भेज दिया जाएगा।</string>
     <string name="btn_cancel_request">अनुरोध रद्द करें</string>
     <string name="cancelling_request">रद्द हो रहा है…</string>
 
     <!-- Paid screen (F-CONF-03..04) -->
-    <string name="maa_paid_title">भुगतान हो गया</string>
+    <string name="maa_paid_title">भुगतान सफल रहा</string>
     <string name="maa_paid_to">%1$s को भुगतान किया</string>
-    <string name="maa_paid_by_for">%1$s ने %2$s के लिए भुगतान किया</string>
+    <string name="maa_paid_by_for">%1$s (%2$s के लिए)</string>
     <string name="maa_paid_utr_label">UTR / संदर्भ</string>
     <string name="maa_paid_time_label">समय</string>
     <string name="maa_paid_spoken">पैसा चला गया</string>
@@ -268,4 +270,32 @@
     <string name="error_method_not_allowed">यह काम समर्थित नहीं है।</string>
     <string name="error_not_ready">सर्वर शुरू हो रहा है। कृपया फिर कोशिश करें।</string>
     <string name="error_internal">सर्वर में गड़बड़ी। कृपया फिर कोशिश करें।</string>
+    <string name="cd_read_aloud">पढ़कर सुनाएँ</string>
+    <string name="cd_back">वापस जाएँ</string>
+    <string name="cd_close">बंद करें</string>
+    <string name="keypad_clear">C</string>
+    <string name="maa_home_scan_subtitle">किसी भी दुकान का QR कोड दिखाएँ</string>
+    <string name="maa_home_tip">सुझाव: QR स्कैन करने से पैसे अपने आप नहीं जाते।</string>
+    <string name="maa_last_payment">पिछला भुगतान</string>
+    <string name="maa_waiting_asking">%1$s से भुगतान करने को कहा जा रहा है?</string>
+    <string name="maa_waiting_please_wait">कृपया थोड़ी देर रुकें।</string>
+    <string name="maa_paid_paid_by_label">किसने भुगतान किया</string>
+    <string name="maa_paid_proof_title">भुगतान प्रमाण</string>
+    <string name="family_mode_eyebrow">परिवार पे</string>
+    <string name="family_needs_approval">आपकी मंजूरी चाहिए (%1$d)</string>
+    <string name="family_recent_activity">हाल की गतिविधि</string>
+    <string name="btn_review_pay">जाँचें और भुगतान करें</string>
+    <string name="request_detail_title">मंजूरी का अनुरोध</string>
+    <string name="request_score">स्कोर %1$d/100</string>
+    <string name="btn_pay_anyway_countdown">फिर भी भुगतान करें (%1$s)</string>
+    <string name="red_gate_unlocked">आपने परिवार से पुष्टि कर ली है। अब आप भुगतान कर सकते हैं।</string>
+    <string name="onboarding_choose_role">आप ParivaarPay का उपयोग कैसे करेंगे?</string>
+    <string name="onboarding_server_advanced">सर्वर सेटिंग्स</string>
+    <string name="onboarding_admin_desc">अपना परिवार बनाएँ, माँ और सहायकों को आमंत्रित करें, और भुगतान मंजूर करें।</string>
+    <string name="onboarding_join_protected_desc">इस फ़ोन को सेट करने के लिए अपने परिवार का आमंत्रण उपयोग करें।</string>
+    <string name="onboarding_join_approver_desc">परिवार के भुगतान मंजूर करने में मदद के लिए आमंत्रण से जुड़ें।</string>
+    <string name="admin_setup_subtitle">आप परिवार के एडमिन होंगे। आगे आप माँ और सहायकों को जोड़ सकते हैं।</string>
+    <string name="recovery_code_label">रिकवरी कोड</string>
+    <string name="family_rules_title">परिवार के नियम</string>
+    <string name="or_divider">या</string>
 </resources>

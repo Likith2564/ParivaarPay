@@ -1,25 +1,42 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalResourceApi::class)
+@file:OptIn(ExperimentalResourceApi::class)
 
 package com.parivaarpay.composeapp.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,7 +46,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,140 +63,254 @@ import com.parivaarpay.composeapp.i18n.roleLabel
 import com.parivaarpay.composeapp.i18n.validationText
 import com.parivaarpay.composeapp.state.AppState
 import com.parivaarpay.composeapp.state.AppViewModel
-import com.parivaarpay.composeapp.theme.BrandMuted
-import com.parivaarpay.composeapp.theme.BrandSurface
-import com.parivaarpay.composeapp.theme.BrandText
+import com.parivaarpay.composeapp.theme.BorderSubtle
+import com.parivaarpay.composeapp.theme.BrandEmerald100
+import com.parivaarpay.composeapp.theme.BrandEmerald50
+import com.parivaarpay.composeapp.theme.BrandEmerald700
+import com.parivaarpay.composeapp.theme.BrandEmerald900
+import com.parivaarpay.composeapp.theme.RiskRedBg
+import com.parivaarpay.composeapp.theme.RiskRedBorder
+import com.parivaarpay.composeapp.theme.RiskRedText
+import com.parivaarpay.composeapp.theme.RiskYellowBg
+import com.parivaarpay.composeapp.theme.RiskYellowBorder
+import com.parivaarpay.composeapp.theme.RiskYellowText
+import com.parivaarpay.composeapp.theme.SurfaceCanvas
+import com.parivaarpay.composeapp.theme.SurfaceCard
+import com.parivaarpay.composeapp.theme.SurfaceSubtle
+import com.parivaarpay.composeapp.theme.TextPrimary
+import com.parivaarpay.composeapp.theme.TextSecondary
+import com.parivaarpay.composeapp.theme.TextTertiary
 import com.parivaarpay.shared.domain.Roles
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.stringResource
 
+// ---------------------------------------------------------------------------
+// Onboarding (spec §5 intro: crisp fintech, warm linen canvas, brand mark)
+// ---------------------------------------------------------------------------
+
 @Composable
 fun OnboardingScreen(state: AppState.Onboarding, vm: AppViewModel) {
+    var showServer by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BrandSurface)
+            .background(SurfaceCanvas)
             .systemBarsPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = 24.dp)
+            .padding(top = 28.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = stringResource(Res.string.onboarding_title),
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Text(
-            text = stringResource(Res.string.onboarding_subtitle),
-            style = MaterialTheme.typography.bodyLarge,
-            color = BrandMuted,
-        )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            BrandMark(size = 68.dp)
+            Text(
+                text = stringResource(Res.string.onboarding_title),
+                style = MaterialTheme.typography.headlineLarge,
+                color = BrandEmerald900,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = stringResource(Res.string.onboarding_subtitle),
+                style = MaterialTheme.typography.bodyLarge,
+                color = TextSecondary,
+                textAlign = TextAlign.Center,
+            )
+        }
 
         LanguageToggle(
             selected = state.language,
             onSelect = { vm.setLanguage(it) },
         )
 
+        SectionLabel(stringResource(Res.string.onboarding_choose_role))
+
+        RoleCard(
+            title = stringResource(Res.string.onboarding_admin),
+            description = stringResource(Res.string.onboarding_admin_desc),
+            emphasized = true,
+            enabled = !state.busy,
+            onClick = { vm.chooseAdmin() },
+            icon = {
+                ShieldGlyph(
+                    tint = Color.White,
+                    check = true,
+                    modifier = Modifier.size(26.dp),
+                )
+            },
+            iconBackground = BrandEmerald700,
+        )
+        RoleCard(
+            title = stringResource(Res.string.onboarding_join_protected),
+            description = stringResource(Res.string.onboarding_join_protected_desc),
+            emphasized = false,
+            enabled = !state.busy,
+            onClick = { vm.chooseJoin(Roles.PROTECTED) },
+            icon = { PeopleGlyph(tint = BrandEmerald700, modifier = Modifier.size(26.dp)) },
+            iconBackground = BrandEmerald50,
+        )
+        RoleCard(
+            title = stringResource(Res.string.onboarding_join_approver),
+            description = stringResource(Res.string.onboarding_join_approver_desc),
+            emphasized = false,
+            enabled = !state.busy,
+            onClick = { vm.chooseJoin(Roles.APPROVER) },
+            icon = { ShieldGlyph(tint = BrandEmerald700, modifier = Modifier.size(24.dp)) },
+            iconBackground = BrandEmerald50,
+        )
+
+        if (state.busy) {
+            LoadingView(message = stringResource(Res.string.please_wait))
+        }
+
         ErrorBanner(state.errorCode)
         ErrorBanner(validationText(state.validationKey))
 
-        PrimaryButton(
-            text = stringResource(Res.string.onboarding_admin),
-            onClick = { vm.chooseAdmin() },
-            enabled = !state.busy,
-            minHeight = 68.dp,
+        Spacer(Modifier.height(2.dp))
+        TextLinkButton(
+            text = stringResource(Res.string.onboarding_server_advanced),
+            onClick = { showServer = !showServer },
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+            color = TextSecondary,
         )
-        SecondaryButton(
-            text = stringResource(Res.string.onboarding_join_protected),
-            onClick = { vm.chooseJoin(Roles.PROTECTED) },
-            enabled = !state.busy,
-            minHeight = 68.dp,
-        )
-        SecondaryButton(
-            text = stringResource(Res.string.onboarding_join_approver),
-            onClick = { vm.chooseJoin(Roles.APPROVER) },
-            enabled = !state.busy,
-            minHeight = 68.dp,
-        )
+        AnimatedVisibility(visible = showServer) {
+            AppCard(radius = 20.dp, contentPadding = 16.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AppTextField(
+                        value = state.serverInput,
+                        onValueChange = { vm.onServerInputChange(it) },
+                        label = stringResource(Res.string.onboarding_server_label),
+                        supportingText = stringResource(
+                            if (state.serverSaved) Res.string.onboarding_server_saved
+                            else Res.string.onboarding_server_help,
+                        ),
+                    )
+                    SecondaryButton(
+                        text = stringResource(Res.string.onboarding_server_save),
+                        onClick = { vm.saveServer() },
+                        minHeight = 48.dp,
+                    )
+                }
+            }
+        }
+    }
+}
 
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(Res.string.onboarding_server_label),
-            style = MaterialTheme.typography.titleMedium,
-            color = BrandText,
-        )
-        OutlinedTextField(
-            value = state.serverInput,
-            onValueChange = { vm.onServerInputChange(it) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text(stringResource(Res.string.onboarding_server_label)) },
-            supportingText = {
+@Composable
+private fun RoleCard(
+    title: String,
+    description: String,
+    emphasized: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit,
+    iconBackground: Color,
+) {
+    val container = if (emphasized) BrandEmerald50 else SurfaceCard
+    val border = if (emphasized) BrandEmerald700 else BorderSubtle
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 72.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = if (enabled) container else SurfaceSubtle,
+        border = BorderStroke(if (emphasized) 1.5.dp else 1.dp, border),
+        shadowElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = iconBackground,
+                modifier = Modifier.size(44.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) { icon() }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    stringResource(
-                        if (state.serverSaved) Res.string.onboarding_server_saved
-                        else Res.string.onboarding_server_help,
-                    ),
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimary,
+                    maxLines = 2,
                 )
-            },
-        )
-        SecondaryButton(
-            text = stringResource(Res.string.onboarding_server_save),
-            onClick = { vm.saveServer() },
-        )
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                tint = if (emphasized) BrandEmerald700 else TextTertiary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 
 @Composable
 fun LanguageToggle(selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val options = listOf(
+        "en" to stringResource(Res.string.language_english),
+        "hi" to stringResource(Res.string.language_hindi),
+        "kn" to stringResource(Res.string.language_kannada),
+    )
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = stringResource(Res.string.language_label),
             style = MaterialTheme.typography.labelMedium,
-            color = BrandMuted,
+            color = TextSecondary,
         )
-        Row(
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = SurfaceSubtle,
+            border = BorderStroke(1.dp, BorderSubtle),
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val english = selected.startsWith("en")
-            val hindi = selected.startsWith("hi")
-            if (english) {
-                PrimaryButton(
-                    text = stringResource(Res.string.language_english),
-                    onClick = { onSelect("en") },
-                    modifier = Modifier.weight(1f),
-                    minHeight = 48.dp,
-                )
-            } else {
-                SecondaryButton(
-                    text = stringResource(Res.string.language_english),
-                    onClick = { onSelect("en") },
-                    modifier = Modifier.weight(1f),
-                    minHeight = 48.dp,
-                )
-            }
-            if (hindi) {
-                PrimaryButton(
-                    text = stringResource(Res.string.language_hindi),
-                    onClick = { onSelect("hi") },
-                    modifier = Modifier.weight(1f),
-                    minHeight = 48.dp,
-                )
-            } else {
-                SecondaryButton(
-                    text = stringResource(Res.string.language_hindi),
-                    onClick = { onSelect("hi") },
-                    modifier = Modifier.weight(1f),
-                    minHeight = 48.dp,
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                for ((tag, label) in options) {
+                    val isSelected = selected.startsWith(tag)
+                    Surface(
+                        onClick = { onSelect(tag) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isSelected) SurfaceCard else Color.Transparent,
+                        border = if (isSelected) BorderStroke(1.dp, BorderSubtle) else null,
+                        shadowElevation = 0.dp,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (isSelected) BrandEmerald900 else TextSecondary,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// Admin setup
+// ---------------------------------------------------------------------------
 
 @Composable
 fun AdminSetupScreen(state: AppState.AdminSetup, vm: AppViewModel) {
@@ -189,50 +322,62 @@ fun AdminSetupScreen(state: AppState.AdminSetup, vm: AppViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BrandSurface)
+            .background(SurfaceCanvas)
             .systemBarsPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+            .padding(horizontal = 16.dp)
+            .padding(top = 18.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        ScreenTitle(stringResource(Res.string.admin_setup_title))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            BrandMark(size = 48.dp)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                ScreenTitle(stringResource(Res.string.admin_setup_title))
+                Text(
+                    text = stringResource(Res.string.admin_setup_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                )
+            }
+        }
         ErrorBanner(state.errorCode)
         ErrorBanner(validationText(state.validationKey))
 
-        OutlinedTextField(
-            value = adminName,
-            onValueChange = { if (it.length <= 60) adminName = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text(stringResource(Res.string.field_your_name)) },
-        )
-        OutlinedTextField(
-            value = familyName,
-            onValueChange = { if (it.length <= 60) familyName = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text(stringResource(Res.string.field_family_name)) },
-        )
-        OutlinedTextField(
-            value = pin,
-            onValueChange = { value -> pin = value.filter { it.isDigit() }.take(6) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text(stringResource(Res.string.field_admin_pin)) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            visualTransformation = PasswordVisualTransformation(),
-            supportingText = { Text(stringResource(Res.string.admin_pin_help)) },
-        )
-        OutlinedTextField(
-            value = confirmPin,
-            onValueChange = { value -> confirmPin = value.filter { it.isDigit() }.take(6) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text(stringResource(Res.string.field_confirm_pin)) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            visualTransformation = PasswordVisualTransformation(),
-        )
+        AppCard(radius = 20.dp, contentPadding = 16.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppTextField(
+                    value = adminName,
+                    onValueChange = { if (it.length <= 60) adminName = it },
+                    label = stringResource(Res.string.field_your_name),
+                )
+                AppTextField(
+                    value = familyName,
+                    onValueChange = { if (it.length <= 60) familyName = it },
+                    label = stringResource(Res.string.field_family_name),
+                )
+                AppTextField(
+                    value = pin,
+                    onValueChange = { value -> pin = value.filter { it.isDigit() }.take(6) },
+                    label = stringResource(Res.string.field_admin_pin),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    visualTransformation = PasswordVisualTransformation(),
+                    supportingText = stringResource(Res.string.admin_pin_help),
+                )
+                AppTextField(
+                    value = confirmPin,
+                    onValueChange = { value -> confirmPin = value.filter { it.isDigit() }.take(6) },
+                    label = stringResource(Res.string.field_confirm_pin),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    visualTransformation = PasswordVisualTransformation(),
+                )
+            }
+        }
+
         if (state.busy) {
             LoadingView(message = stringResource(Res.string.creating_family))
         } else {
@@ -241,42 +386,80 @@ fun AdminSetupScreen(state: AppState.AdminSetup, vm: AppViewModel) {
                 onClick = { vm.createFamily(adminName, familyName, pin, confirmPin) },
             )
         }
-        TextLinkButton(text = stringResource(Res.string.back), onClick = { vm.backToOnboarding() })
+        TextLinkButton(
+            text = stringResource(Res.string.back),
+            onClick = { vm.backToOnboarding() },
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+            color = TextSecondary,
+        )
     }
 }
+
+// ---------------------------------------------------------------------------
+// Recovery code
+// ---------------------------------------------------------------------------
 
 @Composable
 fun RecoveryScreen(state: AppState.Recovery, vm: AppViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BrandSurface)
+            .background(SurfaceCanvas)
             .systemBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+            .padding(horizontal = 16.dp)
+            .padding(top = 24.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        ScreenTitle(stringResource(Res.string.recovery_title))
-        Text(
-            text = stringResource(Res.string.recovery_warning),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.error,
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color.White, RoundedCornerShape(16.dp))
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = state.code,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold,
-                fontSize = 22.sp,
-                textAlign = TextAlign.Center,
-                color = BrandText,
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            BrandMark(size = 48.dp)
+            ScreenTitle(
+                text = stringResource(Res.string.recovery_title),
+                modifier = Modifier.weight(1f),
             )
+        }
+        AppCard(
+            containerColor = RiskYellowBg,
+            borderColor = RiskYellowBorder,
+            radius = 16.dp,
+            contentPadding = 14.dp,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    Icons.Filled.Warning,
+                    contentDescription = null,
+                    tint = RiskYellowText,
+                    modifier = Modifier.padding(top = 1.dp).size(18.dp),
+                )
+                Text(
+                    text = stringResource(Res.string.recovery_warning),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = RiskYellowText,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        AppCard(radius = 20.dp, contentPadding = 20.dp) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                SectionLabel(stringResource(Res.string.recovery_code_label))
+                Text(
+                    text = state.code,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 22.sp,
+                    lineHeight = 30.sp,
+                    textAlign = TextAlign.Center,
+                    color = BrandEmerald900,
+                )
+            }
         }
         SecondaryButton(
             text = stringResource(Res.string.recovery_copy),
@@ -289,6 +472,10 @@ fun RecoveryScreen(state: AppState.Recovery, vm: AppViewModel) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Join family
+// ---------------------------------------------------------------------------
+
 @Composable
 fun JoinScreen(state: AppState.Join, vm: AppViewModel) {
     var displayName by remember { mutableStateOf("") }
@@ -296,43 +483,54 @@ fun JoinScreen(state: AppState.Join, vm: AppViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BrandSurface)
+            .background(SurfaceCanvas)
             .systemBarsPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+            .padding(horizontal = 16.dp)
+            .padding(top = 18.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        ScreenTitle(
-            stringResource(
-                if (protectedJoin) Res.string.join_title_protected else Res.string.join_title_approver,
-            ),
-        )
-        Text(
-            text = stringResource(Res.string.join_instructions),
-            style = MaterialTheme.typography.bodyLarge,
-            color = BrandMuted,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            BrandMark(size = 48.dp)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                ScreenTitle(
+                    stringResource(
+                        if (protectedJoin) Res.string.join_title_protected else Res.string.join_title_approver,
+                    ),
+                )
+                Text(
+                    text = stringResource(Res.string.join_instructions),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                )
+            }
+        }
         ErrorBanner(state.errorCode)
         ErrorBanner(validationText(state.validationKey))
-        SecondaryButton(
-            text = stringResource(Res.string.btn_scan_invite),
-            onClick = { vm.scanInvite() },
-            enabled = !state.busy,
-        )
-        OutlinedTextField(
-            value = state.inviteInput,
-            onValueChange = { vm.onInviteInputChange(it) },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(Res.string.field_invite_link)) },
-        )
-        OutlinedTextField(
-            value = displayName,
-            onValueChange = { if (it.length <= 60) displayName = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text(stringResource(Res.string.field_display_name)) },
-        )
+
+        AppCard(radius = 20.dp, contentPadding = 16.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SecondaryButton(
+                    text = stringResource(Res.string.btn_scan_invite),
+                    onClick = { vm.scanInvite() },
+                    enabled = !state.busy,
+                    leading = { QrGlyph(tint = TextPrimary, modifier = Modifier.size(22.dp)) },
+                )
+                AppTextField(
+                    value = state.inviteInput,
+                    onValueChange = { vm.onInviteInputChange(it) },
+                    label = stringResource(Res.string.field_invite_link),
+                    singleLine = false,
+                )
+                AppTextField(
+                    value = displayName,
+                    onValueChange = { if (it.length <= 60) displayName = it },
+                    label = stringResource(Res.string.field_display_name),
+                )
+            }
+        }
+
         if (state.busy) {
             LoadingView(message = stringResource(Res.string.joining))
         } else {
@@ -341,8 +539,44 @@ fun JoinScreen(state: AppState.Join, vm: AppViewModel) {
                 onClick = { vm.joinWithInvite(displayName) },
             )
         }
-        TextLinkButton(text = stringResource(Res.string.back), onClick = { vm.backToOnboarding() })
+        TextLinkButton(
+            text = stringResource(Res.string.back),
+            onClick = { vm.backToOnboarding() },
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+            color = TextSecondary,
+        )
     }
+}
+
+// ---------------------------------------------------------------------------
+// Pending confirmation / Blocked / Fatal
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun PulsingBrandMark(size: androidx.compose.ui.unit.Dp) {
+    val transition = rememberInfiniteTransition(label = "pendingPulse")
+    val scale by transition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "pendingScale",
+    )
+    Canvas(modifier = Modifier.size(size + 36.dp)) {
+        val r = this.size.minDimension / 2f
+        drawCircle(color = BrandEmerald50, radius = r * scale)
+        drawCircle(color = BrandEmerald100.copy(alpha = 0.7f), radius = r * 0.8f * scale)
+        drawCircle(color = BrandEmerald100.copy(alpha = 0.45f), radius = r * 0.62f)
+    }
+    BrandMark(
+        size = size,
+        modifier = Modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        },
+    )
 }
 
 @Composable
@@ -357,32 +591,48 @@ fun PendingScreen(state: AppState.Pending, vm: AppViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BrandSurface)
+            .background(SurfaceCanvas)
             .systemBarsPadding()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+            .padding(top = 32.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(40.dp))
-        ScreenTitle(stringResource(Res.string.pending_title))
-        LoadingView(message = checkingText)
+        Box(contentAlignment = Alignment.Center) {
+            PulsingBrandMark(size = 68.dp)
+        }
+        Spacer(Modifier.height(2.dp))
         Text(
-            text = state.displayName,
-            style = MaterialTheme.typography.titleLarge,
-            color = BrandText,
+            text = stringResource(Res.string.pending_title),
+            style = MaterialTheme.typography.headlineMedium,
+            color = TextPrimary,
+            textAlign = TextAlign.Center,
         )
-        Text(
+        if (state.displayName.isNotBlank()) {
+            Text(
+                text = state.displayName,
+                style = MaterialTheme.typography.titleLarge,
+                color = BrandEmerald900,
+                textAlign = TextAlign.Center,
+            )
+        }
+        StatusPill(
             text = stringResource(Res.string.pending_you_joined_as, roleLabel(state.role)),
-            style = MaterialTheme.typography.bodyLarge,
-            color = BrandMuted,
-            textAlign = TextAlign.Center,
+            background = BrandEmerald50,
+            foreground = BrandEmerald700,
+            borderColor = BrandEmerald100,
         )
-        Text(
-            text = stringResource(Res.string.pending_message),
-            style = MaterialTheme.typography.bodyLarge,
-            color = BrandText,
-            textAlign = TextAlign.Center,
-        )
+        AppCard(radius = 20.dp, contentPadding = 16.dp) {
+            Text(
+                text = stringResource(Res.string.pending_message),
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        LoadingView(message = checkingText)
         ErrorBanner(state.errorCode)
     }
 }
@@ -392,19 +642,29 @@ fun BlockedScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BrandSurface)
+            .background(SurfaceCanvas)
             .systemBarsPadding()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+            .padding(horizontal = 24.dp)
+            .padding(top = 32.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(40.dp))
-        NotPaidCross()
+        Spacer(Modifier.height(30.dp))
+        Surface(
+            shape = CircleShape,
+            color = RiskRedBg,
+            border = BorderStroke(1.dp, RiskRedBorder),
+            modifier = Modifier.size(92.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                NotPaidCross(size = 58.dp, tint = RiskRedText)
+            }
+        }
         ScreenTitle(stringResource(Res.string.blocked_title))
         Text(
             text = stringResource(Res.string.error_device_revoked),
             style = MaterialTheme.typography.bodyLarge,
-            color = BrandMuted,
+            color = TextSecondary,
             textAlign = TextAlign.Center,
         )
     }
@@ -415,20 +675,41 @@ fun FatalScreen(state: AppState.Fatal, vm: AppViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BrandSurface)
+            .background(SurfaceCanvas)
             .systemBarsPadding()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+            .padding(horizontal = 24.dp)
+            .padding(top = 32.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(30.dp))
+        BrandMark(size = 64.dp)
         ScreenTitle(stringResource(Res.string.app_name))
-        Text(
-            text = errorText(state.errorCode),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.error,
-            textAlign = TextAlign.Center,
-        )
+        AppCard(
+            containerColor = RiskRedBg,
+            borderColor = RiskRedBorder,
+            radius = 16.dp,
+            contentPadding = 14.dp,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    Icons.Filled.Warning,
+                    contentDescription = null,
+                    tint = RiskRedText,
+                    modifier = Modifier.padding(top = 1.dp).size(18.dp),
+                )
+                Text(
+                    text = errorText(state.errorCode),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = RiskRedText,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
         PrimaryButton(text = stringResource(Res.string.retry), onClick = { vm.retryBoot() })
     }
 }

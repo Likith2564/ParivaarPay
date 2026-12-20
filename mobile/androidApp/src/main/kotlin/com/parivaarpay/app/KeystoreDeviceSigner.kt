@@ -43,6 +43,9 @@ class KeystoreDeviceSigner : DeviceSigner {
 
     @Synchronized
     override fun publicKeyBase64(): String {
+        // First launch: device registration asks for the public key before any
+        // signing happens, so make sure the Keystore key pair exists first.
+        privateKey()
         val keyStore = loadKeyStore()
         val certificate = keyStore.getCertificate(ALIAS) as X509Certificate
         return Base64.encodeToString(certificate.publicKey.encoded, Base64.NO_WRAP)

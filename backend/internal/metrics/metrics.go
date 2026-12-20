@@ -24,6 +24,8 @@ type Registry struct {
 	mu      sync.Mutex
 	http    map[httpKey]uint64
 	outbox  uint64
+	pushOK  uint64
+	pushErr uint64
 	gauges  map[string]func() int
 	started time.Time
 }
@@ -53,6 +55,26 @@ func (r *Registry) AddOutboxDelivered(n int) {
 	r.outbox += uint64(n)
 }
 
+// AddPushSent adds successful push deliveries.
+func (r *Registry) AddPushSent(n int) {
+	if n <= 0 {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.pushOK += uint64(n)
+}
+
+// AddPushFailed adds failed push deliveries (including invalid tokens).
+func (r *Registry) AddPushFailed(n int) {
+	if n <= 0 {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.pushErr += uint64(n)
+}
+
 // SetGauge registers a callback sampled at scrape time.
 func (r *Registry) SetGauge(name string, fn func() int) {
 	r.mu.Lock()
@@ -68,6 +90,8 @@ func (r *Registry) WritePrometheus(w io.Writer) {
 		http[k] = v
 	}
 	outbox := r.outbox
+	pushOK := r.pushOK
+	pushErr := r.pushErr
 	gauges := make(map[string]func() int, len(r.gauges))
 	for k, fn := range r.gauges {
 		gauges[k] = fn
@@ -98,6 +122,14 @@ func (r *Registry) WritePrometheus(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "# HELP parivaarpay_outbox_delivered_total Outbox events delivered to WebSocket hub and push.")
 	_, _ = fmt.Fprintln(w, "# TYPE parivaarpay_outbox_delivered_total counter")
 	_, _ = fmt.Fprintf(w, "parivaarpay_outbox_delivered_total %d\n", outbox)
+
+	_, _ = fmt.Fprintln(w, "# HELP parivaarpay_push_sent_total Successful FCM data-message deliveries.")
+	_, _ = fmt.Fprintln(w, "# TYPE parivaarpay_push_sent_total counter")
+	_, _ = fmt.Fprintf(w, "parivaarpay_push_sent_total %d\n", pushOK)
+
+	_, _ = fmt.Fprintln(w, "# HELP parivaarpay_push_failures_total Failed FCM data-message deliveries.")
+	_, _ = fmt.Fprintln(w, "# TYPE parivaarpay_push_failures_total counter")
+	_, _ = fmt.Fprintf(w, "parivaarpay_push_failures_total %d\n", pushErr)
 
 	_, _ = fmt.Fprintln(w, "# HELP parivaarpay_start_time_seconds Process start time in Unix seconds.")
 	_, _ = fmt.Fprintln(w, "# TYPE parivaarpay_start_time_seconds gauge")

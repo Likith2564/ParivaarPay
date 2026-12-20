@@ -23,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -103,7 +104,11 @@ class AndroidPlatformServices(
 
     private fun speakNow(text: String, localeTag: String) {
         val engine = tts ?: return
-        engine.language = if (localeTag.startsWith("hi")) Locale("hi", "IN") else Locale("en", "IN")
+        engine.language = when {
+            localeTag.startsWith("hi") -> Locale("hi", "IN")
+            localeTag.startsWith("kn") -> Locale("kn", "IN")
+            else -> Locale("en", "IN")
+        }
         engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "parivaarpay")
     }
 
@@ -171,7 +176,11 @@ class AndroidPlatformServices(
     }
 
     override fun setAppLocale(languageTag: String) {
-        val tag = if (languageTag.startsWith("hi")) "hi" else "en"
+        val tag = when {
+            languageTag.startsWith("hi") -> "hi"
+            languageTag.startsWith("kn") -> "kn"
+            else -> "en"
+        }
         androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(
             androidx.core.os.LocaleListCompat.forLanguageTags(tag),
         )
@@ -180,7 +189,11 @@ class AndroidPlatformServices(
     override fun formatTime(isoTimestamp: String): String {
         return try {
             val instant = Instant.parse(isoTimestamp)
-            val locale = if ((session.locale ?: "en").startsWith("hi")) Locale("hi", "IN") else Locale.ENGLISH
+            val locale = when {
+                (session.locale ?: "en").startsWith("hi") -> Locale("hi", "IN")
+                (session.locale ?: "en").startsWith("kn") -> Locale("kn", "IN")
+                else -> Locale.ENGLISH
+            }
             val formatter = DateTimeFormatter.ofPattern("d MMM, h:mm a", locale)
             formatter.format(instant.atZone(ZoneId.systemDefault()))
         } catch (e: Exception) {
@@ -189,4 +202,31 @@ class AndroidPlatformServices(
     }
 
     override fun nowMillis(): Long = System.currentTimeMillis()
+
+    override fun todayLabel(): String {
+        return try {
+            val locale = when {
+                (session.locale ?: "en").startsWith("hi") -> Locale("hi", "IN")
+                (session.locale ?: "en").startsWith("kn") -> Locale("kn", "IN")
+                else -> Locale.ENGLISH
+            }
+            DateTimeFormatter.ofPattern("EEEE, d MMM", locale).format(LocalDate.now())
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    override fun syncPushToken() {
+        (app as? ParivaarPayApp)?.syncPushToken()
+    }
+
+    override fun ensureNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        host?.requestNotificationPermission()
+    }
 }

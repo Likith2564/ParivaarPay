@@ -20,6 +20,7 @@ type Config struct {
 	TrustedProxies []string // CIDRs allowed to set X-Forwarded-For (D-6)
 	MetricsToken   string   // bearer token protecting /metrics on the main listener; empty disables it
 	MetricsAddr    string   // optional separate bind address for /metrics (BACKEND §10)
+	FCMCredentials []byte   // Google service account JSON for FCM HTTP v1; nil keeps the in-process stub
 }
 
 func Load() (Config, error) {
@@ -55,6 +56,15 @@ func Load() (Config, error) {
 		return c, errors.New("config: JWT_ED25519_SEED must be base64 of exactly 32 bytes")
 	}
 	c.JWTSeed = seed
+	if raw := strings.TrimSpace(os.Getenv("FCM_SERVICE_ACCOUNT_JSON")); raw != "" {
+		c.FCMCredentials = []byte(raw)
+	} else if path := strings.TrimSpace(os.Getenv("FCM_SERVICE_ACCOUNT_FILE")); path != "" {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return c, errors.New("config: FCM_SERVICE_ACCOUNT_FILE cannot be read")
+		}
+		c.FCMCredentials = raw
+	}
 	return c, nil
 }
 

@@ -95,13 +95,23 @@ func (s *Service) ConsumeWSTicket(ctx context.Context, plain string) (Principal,
 }
 
 // SetPushToken stores the device's FCM registration token (PRODUCT §9.2).
+// A token identifies one app install, so any stale binding on another device
+// row is cleared in the same transaction.
 func (s *Service) SetPushToken(ctx context.Context, deviceID uuid.UUID, token string) error {
-	tag, err := s.Pool.Exec(ctx, `UPDATE devices SET push_token = $1 WHERE id = $2`, token, deviceID)
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+	if _, err := tx.Exec(ctx, `UPDATE devices SET push_token = NULL WHERE push_token = $1 AND id <> $2`, token, deviceID); err != nil {
+		return err
+	}
+	tag, err := tx.Exec(ctx, `UPDATE devices SET push_token = $1 WHERE id = $2`, token, deviceID)
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
 		return apperr.Unauthorized("UNAUTHENTICATED", "Device not found")
 	}
-	return nil
+	return tx.Commit(ctx)
 }

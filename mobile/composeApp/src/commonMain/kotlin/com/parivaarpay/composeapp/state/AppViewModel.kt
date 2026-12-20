@@ -187,7 +187,11 @@ class AppViewModel(
     }
 
     fun setLanguage(tag: String) {
-        val normalized = if (tag.startsWith("hi")) "hi" else "en"
+        val normalized = when {
+            tag.startsWith("hi") -> "hi"
+            tag.startsWith("kn") -> "kn"
+            else -> "en"
+        }
         session.locale = normalized
         container.platform.setAppLocale(normalized)
         when (val s = _state.value) {

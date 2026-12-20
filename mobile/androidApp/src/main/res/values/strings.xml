@@ -3,4 +3,34 @@
     <string name="scan_hint">Point the camera at the payment QR code</string>
     <string name="scan_camera_denied">Camera permission is needed to scan QR codes</string>
     <string name="copied">Copied</string>
+
+    <!-- Local push notifications (PRODUCT §13, ADR-004) -->
+    <string name="notif_channel_payments_name">Payment alerts</string>
+    <string name="notif_channel_payments_desc">Payment approvals and results</string>
+    <string name="notif_channel_updates_name">Family updates</string>
+    <string name="notif_channel_updates_desc">Family changes and safety alerts</string>
+    <string name="notif_request_created_title">New payment request</string>
+    <string name="notif_request_created_body">Someone in your family wants to pay. Open ParivaarPay to review.</string>
+    <string name="notif_payment_paid_title">Payment done</string>
+    <string name="notif_payment_paid_body">The payment was completed. Open ParivaarPay to see the details.</string>
+    <string name="notif_payment_failed_title">Payment failed</string>
+    <string name="notif_payment_failed_body">The payment did not go through. Open ParivaarPay for details.</string>
+    <string name="notif_payment_declined_title">Payment declined</string>
+    <string name="notif_payment_declined_body">A payment request was declined. Open ParivaarPay for details.</string>
+    <string name="notif_payment_expired_title">Payment request expired</string>
+    <string name="notif_payment_expired_body">No one approved in time. Open ParivaarPay for details.</string>
+    <string name="notif_payment_cancelled_title">Payment cancelled</string>
+    <string name="notif_payment_cancelled_body">The payment request was cancelled. Open ParivaarPay for details.</string>
+    <string name="notif_confirm_needed_title">Please confirm a payment</string>
+    <string name="notif_confirm_needed_body">Did the payment go through? Open ParivaarPay to confirm.</string>
+    <string name="notif_safety_alert_title">Safety alert</string>
+    <string name="notif_safety_alert_body">Please check on your family member right away.</string>
+    <string name="notif_fraud_reported_title">Fraud reported</string>
+    <string name="notif_fraud_reported_body">A family member reported a possible fraud. Open ParivaarPay for details.</string>
+    <string name="notif_family_updated_title">Family updated</string>
+    <string name="notif_family_updated_body">Your family details changed. Open ParivaarPay to see.</string>
+    <string name="notif_rules_updated_title">Family rules updated</string>
+    <string name="notif_rules_updated_body">Your family payment rules changed. Open ParivaarPay to see.</string>
+    <string name="notif_generic_title">ParivaarPay</string>
+    <string name="notif_generic_body">You have a new update. Open ParivaarPay.</string>
 </resources>

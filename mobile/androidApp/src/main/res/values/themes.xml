@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.ParivaarPay" parent="Theme.AppCompat.Light.NoActionBar">
-        <item name="android:windowBackground">#F7F8FC</item>
-        <item name="android:statusBarColor">#F7F8FC</item>
-        <item name="android:navigationBarColor">#F7F8FC</item>
+        <item name="android:windowBackground">#F5F7FA</item>
+        <item name="android:statusBarColor">#F5F7FA</item>
+        <item name="android:navigationBarColor">#F5F7FA</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:textColorPrimary">#1A1C1E</item>
+        <item name="android:textColorPrimary">#18202A</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
+        <item name="android:windowSplashScreenBackground">#F5F7FA</item>
+        <item name="android:windowSplashScreenAnimationDuration">900</item>
     </style>
 
     <style name="Theme.ParivaarPay.Scan" parent="Theme.AppCompat.NoActionBar">

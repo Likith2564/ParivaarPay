@@ -7,6 +7,7 @@ import com.parivaarpay.shared.data.FamilyView
 import com.parivaarpay.shared.data.InviteResult
 import com.parivaarpay.shared.data.Member
 import com.parivaarpay.shared.data.PaymentRequest
+import com.parivaarpay.shared.data.RealtimeEvent
 import com.parivaarpay.shared.data.UpiLaunchResult
 import com.parivaarpay.shared.domain.RequestGuards
 import com.parivaarpay.shared.domain.RequestStatuses
@@ -18,6 +19,7 @@ import com.parivaarpay.shared.domain.upi.UpiResult
 import com.parivaarpay.shared.domain.upi.UpiResultParser
 import com.parivaarpay.shared.domain.upi.UpiUriBuilder
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -63,65 +65,128 @@ class FamilyViewModel(
     private val repo = container.requests
     private val familyRepo = container.family
     private var refreshing = false
+    private var refreshPending = false
     private var acting = false
     private var handlingResult = false
     private var inviteLoading = false
+    private var realtimeStarted = false
 
     fun start() {
+        startRealtime()
+        _state.value = _state.value.copy(loading = true, errorCode = null)
+        refresh()
+    }
+
+    private fun startRealtime() {
+        if (realtimeStarted) return
+        realtimeStarted = true
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            container.realtime.events.collect { event -> onRealtimeEvent(event) }
+        }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            container.realtime.resyncs.collect { refresh() }
+        }
+    }
+
+    private fun onRealtimeEvent(event: RealtimeEvent) {
+        when (event.type) {
+            "request.created" -> refresh()
+            "request.updated" -> applyRealtimeRequestUpdate(event)
+            "member.changed", "rules.changed" -> refresh()
+            else -> Unit
+        }
+    }
+
+    private fun applyRealtimeRequestUpdate(event: RealtimeEvent) {
+        val s = _state.value
+        val requestId = event.stringData("requestId") ?: event.entityId ?: return
+        val status = event.stringData("status") ?: return
+        val version = event.intData("version") ?: event.version
+        val requesterId = event.stringData("requesterId")
+        val holderId = event.stringData("lockHolderId")
+        val existing = s.selected?.takeIf { it.id == requestId }
+            ?: s.requests.firstOrNull { it.id == requestId }
+        if (existing == null) {
+            refresh()
+            return
+        }
+        if (version <= existing.version) return
+        val updated = existing.copy(
+            status = status,
+            version = version,
+            requesterId = requesterId ?: existing.requesterId,
+            lockHolderId = holderId,
+            lockHolderDisplayName = existing.lockHolderDisplayName?.takeIf {
+                holderId != null && existing.lockHolderId == holderId
+            },
+        )
+        val list = s.requests.map { if (it.id == requestId) updated else it }
+        val selected = if (s.selected?.id == requestId) updated else s.selected
+        _state.value = s.copy(requests = list, selected = selected)
+        if (s.selected?.id == requestId) refreshSelected()
+    }
+
+    fun refresh() {
+        if (refreshing) {
+            refreshPending = true
+            return
+        }
+        refreshing = true
         scope.launch {
-            _state.value = _state.value.copy(loading = true, errorCode = null)
             try {
-                val view = familyRepo.getFamily()
-                val me = FamilyLookup.member(view, memberId) ?: FamilyLookup.me(view, container.session.deviceId)
-                val list = repo.listRequests(limit = 50)
-                _state.value = _state.value.copy(
-                    loading = false,
-                    family = view,
-                    me = me,
-                    requests = list.requests,
-                    errorCode = null,
-                )
-            } catch (e: ApiException) {
-                _state.value = _state.value.copy(loading = false, errorCode = e.code)
-            } catch (e: Exception) {
-                _state.value = _state.value.copy(loading = false, errorCode = "NETWORK")
+                while (true) {
+                    refreshPending = false
+                    try {
+                        val view = familyRepo.getFamily()
+                        val me = FamilyLookup.member(view, memberId) ?: FamilyLookup.me(view, container.session.deviceId)
+                        val list = repo.listRequests(limit = 50)
+                        val s = _state.value
+                        val merged = mergeRequests(s.requests, list.requests)
+                        val selected = s.selected?.let { sel ->
+                            val candidate = list.requests.firstOrNull { it.id == sel.id }
+                                ?: runCatching { repo.getRequest(sel.id) }.getOrNull()
+                            if (candidate != null && candidate.version >= sel.version) candidate else sel
+                        }
+                        _state.value = s.copy(
+                            loading = false,
+                            family = view,
+                            me = me,
+                            requests = merged,
+                            selected = selected,
+                            errorCode = null,
+                        )
+                    } catch (e: ApiException) {
+                        val s = _state.value
+                        if (s.family == null) {
+                            _state.value = s.copy(loading = false, errorCode = e.code)
+                        }
+                    } catch (e: Exception) {
+                        val s = _state.value
+                        if (s.family == null) {
+                            _state.value = s.copy(loading = false, errorCode = "NETWORK")
+                        }
+                    }
+                    if (!refreshPending) break
+                }
+            } finally {
+                refreshing = false
+                if (refreshPending) {
+                    refreshPending = false
+                    refresh()
+                }
             }
         }
     }
 
-    fun refresh() {
-        if (refreshing) return
-        refreshing = true
-        scope.launch {
-            try {
-                val view = familyRepo.getFamily()
-                val me = FamilyLookup.member(view, memberId) ?: FamilyLookup.me(view, container.session.deviceId)
-                val list = repo.listRequests(limit = 50)
-                val s = _state.value
-                val selected = s.selected?.let { sel ->
-                    list.requests.firstOrNull { it.id == sel.id } ?: runCatching { repo.getRequest(sel.id) }.getOrNull() ?: sel
-                }
-                _state.value = s.copy(
-                    loading = false,
-                    family = view,
-                    me = me,
-                    requests = list.requests,
-                    selected = selected,
-                    errorCode = null,
-                )
-            } catch (e: ApiException) {
-                val s = _state.value
-                if (s.family == null) {
-                    _state.value = s.copy(loading = false, errorCode = e.code)
-                }
-            } catch (e: Exception) {
-                val s = _state.value
-                if (s.family == null) {
-                    _state.value = s.copy(loading = false, errorCode = "NETWORK")
-                }
-            } finally {
-                refreshing = false
-            }
+    /** Never let a slower REST snapshot regress a newer WS-applied version. */
+    private fun mergeRequests(
+        current: List<PaymentRequest>,
+        fetched: List<PaymentRequest>,
+    ): List<PaymentRequest> {
+        val currentById = current.associateBy { it.id }
+        return fetched.map { item ->
+            val existing = currentById[item.id]
+            if (existing != null && existing.version > item.version) existing else item
         }
     }
 
@@ -359,8 +424,14 @@ class FamilyViewModel(
 
     private fun updateRequest(updated: PaymentRequest) {
         val s = _state.value
-        val list = s.requests.map { if (it.id == updated.id) updated else it }
-        val selected = if (s.selected?.id == updated.id) updated else s.selected
+        val list = s.requests.map { existing ->
+            if (existing.id == updated.id && updated.version >= existing.version) updated else existing
+        }
+        val selected = when {
+            s.selected?.id != updated.id -> s.selected
+            updated.version >= s.selected.version -> updated
+            else -> s.selected
+        }
         _state.value = s.copy(requests = list, selected = selected)
     }
 

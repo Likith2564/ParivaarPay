@@ -18,6 +18,8 @@ func TestMetricsEndpointAuthAndLabels(t *testing.T) {
 	reg := metrics.New()
 	reg.SetGauge("parivaarpay_ws_connections", func() int { return 2 })
 	reg.AddOutboxDelivered(3)
+	reg.AddPushSent(4)
+	reg.AddPushFailed(1)
 	srv := httptest.NewServer(NewRouter(Deps{Metrics: reg, MetricsToken: "metrics-secret"}))
 	defer srv.Close()
 
@@ -74,6 +76,8 @@ func TestMetricsEndpointAuthAndLabels(t *testing.T) {
 		`parivaarpay_http_requests_total{method="GET",route="unmatched",status="404"} 1`,
 		`parivaarpay_http_requests_total{method="GET",route="/v1/requests/{id}",status="401"} 1`,
 		"parivaarpay_outbox_delivered_total 3",
+		"parivaarpay_push_sent_total 4",
+		"parivaarpay_push_failures_total 1",
 		"parivaarpay_ws_connections 2",
 		"parivaarpay_start_time_seconds ",
 	} {

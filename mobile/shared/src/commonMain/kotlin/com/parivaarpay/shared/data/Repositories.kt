@@ -124,6 +124,12 @@ class RequestRepository(private val api: ApiClient) {
     suspend fun releaseRequest(id: String): PaymentRequest = api.releaseRequest(id)
 }
 
+class PushRepository(private val api: ApiClient) {
+    suspend fun registerToken(pushToken: String) {
+        api.setPushToken(pushToken)
+    }
+}
+
 /** Pure helpers shared by view models. */
 object FamilyLookup {
     fun me(view: FamilyView?, deviceId: String?): Member? =
@@ -147,4 +153,7 @@ data class AppContainer(
     val auth: AuthRepository,
     val family: FamilyRepository,
     val requests: RequestRepository,
+    val realtime: RealtimeChannel,
+    val outbox: RequestOutbox,
+    val push: PushRepository,
 )

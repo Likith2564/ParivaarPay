@@ -62,10 +62,23 @@ func run() error {
 	hub := realtime.NewHub()
 	reg := metrics.New()
 	reg.SetGauge("parivaarpay_ws_connections", hub.Count)
-	pusher := push.NewStub() // M1b FCM sender stub; swap for real FCM HTTP v1 sender
+	var pusher push.Sender
+	if len(cfg.FCMCredentials) > 0 {
+		fcm, err := push.NewFCMSender(cfg.FCMCredentials, push.FCMOptions{})
+		if err != nil {
+			return err
+		}
+		pusher = fcm
+		log.Info("push_sender_configured", "provider", "fcm_http_v1")
+	} else {
+		pusher = push.NewStub() // no FCM credentials: local/stub mode (never logged as sent externally)
+		log.Warn("push_sender_stub", "reason", "FCM_SERVICE_ACCOUNT_JSON/FILE not set")
+	}
 	dispatcher := &outbox.Dispatcher{
 		Pool: pool, Clock: clk, Hub: hub, Push: pusher, Logger: log,
-		OnDelivered: reg.AddOutboxDelivered,
+		OnDelivered:  reg.AddOutboxDelivered,
+		OnPushSent:   reg.AddPushSent,
+		OnPushFailed: reg.AddPushFailed,
 	}
 
 	// Realtime outbox dispatcher polls every 250 ms (BACKEND §7).

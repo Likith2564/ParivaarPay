@@ -1490,6 +1490,11 @@ paths:
       tags: [auth]
       operationId: setPushToken
       summary: Register the device's FCM registration token
+      description: |
+        Stores a non-empty FCM registration token (max 4096 chars, no
+        whitespace). A token identifies one app install, so a stale binding of
+        the same token on another device is cleared. FCM is sent data-only
+        messages; invalid tokens are dropped server-side when FCM reports them.
       security:
         - bearerAuth: []
       requestBody:
@@ -2486,7 +2491,13 @@ components:
           format: date-time
     RealtimeEvent:
       type: object
-      description: Server-to-client WebSocket frame (events are notifications only; Postgres is source of truth)
+      description: |
+        Server-to-client WebSocket frame (events are notifications only;
+        Postgres is the source of truth). `hello` is sent first with the
+        family_version. `request.updated.data` carries
+        `{requestId, status, version, requesterId, lockHolderId?}` so the
+        client can render "<name> is paying" and the Paid screen immediately;
+        `Hello`/family events include the fields described in BACKEND §7.
       required: [type, familyId, version, data]
       properties:
         type:
@@ -2501,7 +2512,7 @@ components:
           nullable: true
         version:
           type: integer
-          description: Request version for request.* events; family_version for family-level events
+          description: Request version for request.* events; family_version for family-level events and hello
         data:
           type: object
           additionalProperties: true

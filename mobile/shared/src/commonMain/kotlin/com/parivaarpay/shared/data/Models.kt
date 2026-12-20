@@ -325,3 +325,16 @@ data class ConfirmRequest(
     val wentThrough: Boolean,
     val txnRef: String? = null,
 )
+
+// ---------------------------------------------------------------------------
+// Real-time WebSocket + FCM push (M3, PRODUCT §8.6, D-13)
+// ---------------------------------------------------------------------------
+
+@Serializable
+data class WsTicket(
+    val ticket: String,
+    val expiresAt: String,
+)
+
+@Serializable
+data class PushTokenRequest(val pushToken: String)

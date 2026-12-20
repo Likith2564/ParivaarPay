@@ -106,6 +106,15 @@ interface PlatformServices {
     fun setAppLocale(languageTag: String)
     fun formatTime(isoTimestamp: String): String
     fun nowMillis(): Long
+
+    /** Today's localized weekday + date for the Maa home greeting. */
+    fun todayLabel(): String = ""
+
+    /** Android uploads the FCM registration token when signed in; no-op elsewhere. */
+    fun syncPushToken() {}
+
+    /** Android asks for POST_NOTIFICATIONS when a signed-in member is ready. */
+    fun ensureNotificationPermission() {}
 }
 
 /** Small RFC 4122 v4 UUID helper (common Kotlin, no java.util.UUID). */

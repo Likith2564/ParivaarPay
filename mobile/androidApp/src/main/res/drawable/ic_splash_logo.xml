@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Simplified ParivaarPay mark: trusted family, shield, and payment approval. -->
+    <path
+        android:fillColor="#164B8E"
+        android:pathData="M54,8 L94,29 L94,57 C94,78 76,94 54,100 C32,94 14,78 14,57 L14,29 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,18 L84,34 L84,56 C84,72 70,85 54,91 C38,85 24,72 24,56 L24,34 Z" />
+    <path
+        android:strokeColor="#164B8E"
+        android:strokeWidth="5"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round"
+        android:pathData="M31,46 L54,31 L77,46" />
+    <path
+        android:strokeColor="#164B8E"
+        android:strokeWidth="5"
+        android:strokeLineJoin="round"
+        android:pathData="M34,44 L34,69" />
+    <path
+        android:strokeColor="#164B8E"
+        android:strokeWidth="5"
+        android:strokeLineJoin="round"
+        android:pathData="M74,44 L74,69" />
+    <path
+        android:fillColor="#F08A38"
+        android:pathData="M38,64 C38,57.9 42.9,53 49,53 C55.1,53 60,57.9 60,64 C60,70.1 55.1,75 49,75 C42.9,75 38,70.1 38,64 Z" />
+    <path
+        android:fillColor="#164B8E"
+        android:pathData="M64,64 C64,57.9 68.9,53 75,53 C81.1,53 86,57.9 86,64 C86,70.1 81.1,75 75,75 C68.9,75 64,70.1 64,64 Z" />
+    <path
+        android:strokeColor="#177A50"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M69,61 L76,68 L88,54" />
+</vector>

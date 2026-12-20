@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">ಪರಿವಾರ್‌ಪೇ</string>
+    <string name="scan_hint">ಪಾವತಿ QR ಕೋಡ್‌ನತ್ತ ಕ್ಯಾಮೆರಾ ಇರಿಸಿ</string>
+    <string name="scan_camera_denied">QR ಸ್ಕ್ಯಾನ್ ಮಾಡಲು ಕ್ಯಾಮೆರಾ ಅನುಮತಿ ಬೇಕು</string>
+    <string name="copied">ನಕಲಿಸಲಾಗಿದೆ</string>
+
+    <string name="notif_channel_payments_name">ಪಾವತಿ ಅಲರ್ಟ್‌ಗಳು</string>
+    <string name="notif_channel_payments_desc">ಪಾವತಿ ಅನುಮೋದನೆ ಮತ್ತು ಫಲಿತಾಂಶಗಳು</string>
+    <string name="notif_channel_updates_name">ಕುಟುಂಬದ ಅಪ್‌ಡೇಟ್‌ಗಳು</string>
+    <string name="notif_channel_updates_desc">ಕುಟುಂಬದ ಬದಲಾವಣೆಗಳು ಮತ್ತು ಸುರಕ್ಷತಾ ಅಲರ್ಟ್‌ಗಳು</string>
+    <string name="notif_request_created_title">ಹೊಸ ಪಾವತಿ ವಿನಂತಿ</string>
+    <string name="notif_request_created_body">ಕುಟುಂಬದ ಒಬ್ಬರು ಪಾವತಿ ಮಾಡಲು ಬಯಸುತ್ತಾರೆ. ಪರಿಶೀಲಿಸಲು ಪರಿವಾರ್‌ಪೇ ತೆರೆಯಿರಿ.</string>
+    <string name="notif_payment_paid_title">ಪಾವತಿ ಪೂರ್ಣಗೊಂಡಿದೆ</string>
+    <string name="notif_payment_paid_body">ಪಾವತಿ ಪೂರ್ಣಗೊಂಡಿದೆ. ವಿವರಗಳಿಗೆ ಪರಿವಾರ್‌ಪೇ ತೆರೆಯಿರಿ.</string>
+    <string name="notif_payment_failed_title">ಪಾವತಿ ವಿಫಲವಾಗಿದೆ</string>
+    <string name="notif_payment_failed_body">ಪಾವತಿ ಪೂರ್ಣವಾಗಿಲ್ಲ. ವಿವರಗಳಿಗೆ ಪರಿವಾರ್‌ಪೇ ತೆರೆಯಿರಿ.</string>
+    <string name="notif_payment_declined_title">ಪಾವತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ</string>
+    <string name="notif_payment_declined_body">ಪಾವತಿ ವಿನಂತಿಯನ್ನು ನಿರಾಕರಿಸಲಾಗಿದೆ. ವಿವರಗಳಿಗೆ ತೆರೆಯಿರಿ.</string>
+    <string name="notif_payment_expired_title">ಪಾವತಿ ವಿನಂತಿ ಅವಧಿ ಮುಗಿದಿದೆ</string>
+    <string name="notif_payment_expired_body">ಸಮಯಕ್ಕೊಳಗೆ ಯಾರೂ ಅನುಮೋದಿಸಲಿಲ್ಲ. ವಿವರಗಳಿಗೆ ತೆರೆಯಿರಿ.</string>
+    <string name="notif_payment_cancelled_title">ಪಾವತಿ ರದ್ದಾಗಿದೆ</string>
+    <string name="notif_payment_cancelled_body">ಪಾವತಿ ವಿನಂತಿ ರದ್ದಾಗಿದೆ. ವಿವರಗಳಿಗೆ ತೆರೆಯಿರಿ.</string>
+    <string name="notif_confirm_needed_title">ಪಾವತಿ ದೃಢೀಕರಿಸಿ</string>
+    <string name="notif_confirm_needed_body">ಪಾವತಿ ಆಗಿತೇ? ದೃಢೀಕರಿಸಲು ಪರಿವಾರ್‌ಪೇ ತೆರೆಯಿರಿ.</string>
+    <string name="notif_safety_alert_title">ಸುರಕ್ಷತಾ ಅಲರ್ಟ್</string>
+    <string name="notif_safety_alert_body">ತಕ್ಷಣ ಕುಟುಂಬದ ಸದಸ್ಯರನ್ನು ಪರಿಶೀಲಿಸಿ.</string>
+    <string name="notif_fraud_reported_title">ವಂಚನೆ ವರದಿ ಬಂದಿದೆ</string>
+    <string name="notif_fraud_reported_body">ಕುಟುಂಬದ ಒಬ್ಬರು ಸಾಧ್ಯತೆಯ ವಂಚನೆ ವರದಿ ಮಾಡಿದ್ದಾರೆ. ವಿವರಗಳಿಗೆ ತೆರೆಯಿರಿ.</string>
+    <string name="notif_family_updated_title">ಕುಟುಂಬದ ಅಪ್‌ಡೇಟ್</string>
+    <string name="notif_family_updated_body">ಕುಟುಂಬದ ವಿವರಗಳು ಬದಲಾಗಿದೆ. ನೋಡಲು ತೆರೆಯಿರಿ.</string>
+    <string name="notif_rules_updated_title">ಕುಟುಂಬ ನಿಯಮಗಳು ಬದಲಾಗಿದೆ</string>
+    <string name="notif_rules_updated_body">ಪಾವತಿ ನಿಯಮಗಳು ಬದಲಾಗಿದೆ. ನೋಡಲು ತೆರೆಯಿರಿ.</string>
+    <string name="notif_generic_title">ಪರಿವಾರ್‌ಪೇ</string>
+    <string name="notif_generic_body">ಹೊಸ ಅಪ್‌ಡೇಟ್ ಇದೆ. ಪರಿವಾರ್‌ಪೇ ತೆರೆಯಿರಿ.</string>
+</resources>

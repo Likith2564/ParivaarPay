@@ -115,7 +115,21 @@ Terminal states (`PAID, FAILED, DECLINED, CANCELLED, EXPIRED`) reject all transi
 Events after commit (WS + FCM data):
 - `request.created` → approvers (WS + high push)
 - `request.updated` → family members (WS; push rules per PRODUCT §13)
-Payload `{type, familyId, entityId, version, data:{...}}`; `entityId=request id`; `version` = request version (WS) and clients ignore stale. Family events `member.changed`, `rules.changed`, `safety.alert` carry `family_version`.
+Payload `{type, familyId, entityId, version, data:{...}}`; `entityId=request id`; `version` = request version (WS) and clients ignore stale. `request.updated.data` carries `{requestId, status, version, requesterId, lockHolderId?}` so clients can show the lock holder ("Rahul is paying") and render the Paid screen without waiting for a poll; `lockHolderId` is present only while a lock is held. Family events `member.changed`, `rules.changed`, `safety.alert` carry `family_version`.
+
+Push routing (FCM data-only; PRODUCT §13, §9.5). Data payload always includes `{type, familyId, version, priority}` plus `entityId` when present and `status`/`riskLevel` copied from the event payload when present. No VPAs, payee names or amounts. Targets are ACTIVE members with non-revoked devices that registered a push token:
+| Event | Target | Priority |
+|---|---|---|
+| `request.created` | ADMIN + APPROVER | high |
+| `request.updated` with status `PAID`/`FAILED`/`DECLINED`/`EXPIRED` | requester (parent) high; ADMIN + APPROVER low | mixed |
+| `request.updated` with status `UNCONFIRMED` | ADMIN + APPROVER (parent gets WS only) | high |
+| `request.updated` other transitions (claim/lock/release/launch/cancel/cosign) | WS only, no push | — |
+| `safety.alert` | ADMIN + APPROVER | high |
+| `member.changed` pending confirmation | ADMIN only | normal |
+| `member.changed` other | all active members | normal |
+| `rules.changed` | all active members | normal |
+| `fraud.reported` | ADMIN + APPROVER | normal |
+Invalid registration tokens returned permanently by FCM are cleared from `devices.push_token`; push failures are best-effort and never block WS delivery or mark requests failed.
 
 ---
 
@@ -239,9 +253,10 @@ Verification on every request: admin-only endpoints check DB role; `verify-admin
 ## 7. WebSocket (D-13)
 
 - `GET /v1/ws` upgrade; auth via `Authorization: Bearer <access>` header; if unavailable client requests `POST /v1/ws/ticket` → `{ticket}` (opaque 32-byte, 30 s TTL, single-use, member-bound) and connects `/v1/ws?ticket=...`. Never accept JWT in URL.
-- On connect: verify current membership active; subscribe to family channel; send `hello {familyVersion, lastEventId?}`. Hub keeps per-member connections; slow consumers dropped (buffer 64).
-- Events JSON: `{type, familyId, entityId, version, data}`; types: `request.created`, `request.updated`, `member.changed`, `rules.changed`, `safety.alert`, `fraud.reported`. `request.*` version = `payment_requests.version`; family-level version = `families.family_version`.
-- Events emitted from `events_outbox` written in same tx as mutation and delivered by a dispatcher worker (retry at-least-once; clients idempotent via version). Simplest v1: dispatcher goroutine polling outbox every 250 ms + LISTEN/NOTIFY trigger; acceptable ≤3 s NFR-01.
+- On connect: verify current membership active; subscribe to family channel; send `hello` frame `{type:"hello", familyId, version:<family_version>, data:{}}`. Hub keeps per-member connections; slow consumers dropped (buffer 64).
+- Events JSON: `{type, familyId, entityId, version, data}`; types: `request.created`, `request.updated`, `member.changed`, `rules.changed`, `safety.alert`, `fraud.reported`. `request.*` version = `payment_requests.version`; family-level version = `families.family_version`. Clients ignore events whose `version` is not newer than the last version seen for that entity, and on reconnect/`hello` refetch from REST because Postgres is authoritative.
+- Events emitted from `events_outbox` written in same tx as mutation and delivered by a dispatcher worker (retry at-least-once; clients idempotent via version). Batch rows are locked `FOR UPDATE SKIP LOCKED` under `pg_try_advisory_xact_lock(hashtext('job:outbox-dispatch'))`, published to WS and then pushed, and marked delivered only after both attempts.
+- Push sender: FCM HTTP v1 (`push.FCMSender`) using a service-account RS256 OAuth JWT exchanged for a cached access token. Configure credentials via `FCM_SERVICE_ACCOUNT_JSON` (inline JSON) or `FCM_SERVICE_ACCOUNT_FILE` (path); with neither set the server uses the in-process recording stub (local dev/tests). Retries transient/5xx/429 failures with exponential backoff; permanent `UNREGISTERED` or invalid-token-format `INVALID_ARGUMENT` errors are returned as invalid tokens for clearing. Secrets/tokens are never logged or echoed in errors. Simplest v1: dispatcher goroutine polling outbox every 250 ms + LISTEN/NOTIFY trigger; acceptable ≤3 s NFR-01.
 
 ---
 
@@ -275,12 +290,13 @@ Rules: same codes/points as PRODUCT §11.3, with:
 - **M0-docs (done in this pass):** PRODUCT, review, backend spec, ADRs, CLAUDE.md/AGENTS.md.
 - **M1a (done) – Backend foundations:** repo skeleton, docker-compose Postgres, Makefile, config, migrations (PRODUCT + §5 addendum), `platform` (clock, ids, db), OpenAPI v1 draft, device auth (challenge/token/refresh/reuse/rate-limit), families, invites, members, confirm/remove, admin PIN/unlock, shops, audit log writes. Tests: unit (signature, argon2, invite atomicity), integration (testcontainers: concurrent redeem, removal revocation, token rotation reuse, rate limits).
 - **M1b (done) – Requests & risk:** risk engine + fixtures, request create/list/get/cancel/claim/cosign/launch/result/confirm/release, expiry & lock jobs, idempotency, outbox/WS hub, FCM sender stub interface, push token endpoint, safety-events, fraud-reports, admin transfer/recovery jobs, audit list, OpenAPI finalized + contract tests, concurrency tests (only one claim wins, lock expiry paths).
+- **M3 (backend done) – Realtime & push:** real FCM HTTP v1 sender (service-account RS256 OAuth token cache, exponential-backoff retries, permanent invalid-token detection), push routing/priority matrix in the outbox dispatcher (PRODUCT §13), invalid-token cleanup, `request.updated` payload `requesterId`/`lockHolderId`, push-token uniqueness across devices, push metrics, OpenAPI realtime/push docs. Integration tests: `internal/httpapi/integration_m3_test.go`. Mobile M3 (foreground WS + FCM data messages, durable outbox/idempotency, lock UI) lives under `mobile/`.
 - Exit gate (done): `go test ./...` green with `-race` in CI (`.github/workflows/ci.yml`, Postgres 16 service); OpenAPI validates (contract test + local validator); every state machine edge tested valid+invalid; risk fixtures pass; `golangci-lint` v2 clean (`.golangci.yml`); `/metrics` and graceful WS drain implemented and tested.
 
 ---
 
 ## 10. Scheduled jobs & ops
 - Single goroutine scheduler in API process; each job guarded by `pg_advisory_lock(hashtext('job:<name>'))` so a second instance never double-runs. Tick every 15 s (expiry, lock expiry, transfers, recovery, outbox, idempotency cleanup), retention job hourly.
-- Retention (PRODUCT §12.5): requests+safety_events >180 d delete (children cascade); audit >365 d; raw UPI responses nulled after 30 d (`upi_raw_response=NULL`); fraud_reports kept with requests; expired idempotency >24 h; expired auth_challenges/refresh_tokens cleanup.
-- `/healthz` liveness (no DB), `/readyz` DB ping; `/metrics` basic counters (no PII labels: HTTP method/route/status, outbox delivered, WS connections), protected with bearer token env `METRICS_TOKEN` on the main listener or bound separately with `METRICS_ADDR`; both empty disables `/metrics`.
+- Retention (PRODUCT §12.5): requests+safety_events >180 d delete (children cascade); audit >365 d; raw UPI responses nulled after 30 d (`upi_raw_response=NULL`); fraud_reports kept with requests; expired idempotency >24 h; expired ws_tickets/auth_challenges; delivered `events_outbox` rows >30 d; expired auth_challenges/refresh_tokens cleanup.
+- `/healthz` liveness (no DB), `/readyz` DB ping; `/metrics` basic counters (no PII labels: HTTP method/route/status, `parivaarpay_outbox_delivered_total`, `parivaarpay_push_sent_total`, `parivaarpay_push_failures_total`, `parivaarpay_ws_connections` gauge), protected with bearer token env `METRICS_TOKEN` on the main listener or bound separately with `METRICS_ADDR`; both empty disables `/metrics`.
 - Graceful shutdown: stop accepting, close WebSockets and wait for handlers to drain, finish in-flight tx (10 s).

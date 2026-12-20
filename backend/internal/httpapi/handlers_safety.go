@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -139,8 +140,8 @@ func (s *Server) handleSetPushToken(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	tok := in.PushToken
-	if tok == "" || len(tok) > 4096 {
+	tok := strings.TrimSpace(in.PushToken)
+	if tok == "" || len(tok) > 4096 || strings.ContainsAny(tok, " \t\r\n") {
 		writeError(w, r, apperr.Field("pushToken", "must be a non-empty token up to 4096 characters"))
 		return
 	}

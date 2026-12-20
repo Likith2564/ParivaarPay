@@ -3,4 +3,34 @@
     <string name="scan_hint">भुगतान QR कोड की ओर कैमरा रखें</string>
     <string name="scan_camera_denied">QR स्कैन करने के लिए कैमरा अनुमति चाहिए</string>
     <string name="copied">कॉपी हो गया</string>
+
+    <!-- Local push notifications (PRODUCT §13, ADR-004) -->
+    <string name="notif_channel_payments_name">भुगतान अलर्ट</string>
+    <string name="notif_channel_payments_desc">भुगतान मंज़ूरी और नतीजे</string>
+    <string name="notif_channel_updates_name">परिवार अपडेट</string>
+    <string name="notif_channel_updates_desc">परिवार में बदलाव और सुरक्षा अलर्ट</string>
+    <string name="notif_request_created_title">नया भुगतान अनुरोध</string>
+    <string name="notif_request_created_body">परिवार में किसी को भुगतान करना है। देखने के लिए परिवारपे खोलें।</string>
+    <string name="notif_payment_paid_title">भुगतान हो गया</string>
+    <string name="notif_payment_paid_body">भुगतान पूरा हो गया। जानकारी देखने के लिए परिवारपे खोलें।</string>
+    <string name="notif_payment_failed_title">भुगतान विफल</string>
+    <string name="notif_payment_failed_body">भुगतान नहीं हो सका। जानकारी के लिए परिवारपे खोलें।</string>
+    <string name="notif_payment_declined_title">भुगतान अस्वीकार</string>
+    <string name="notif_payment_declined_body">भुगतान अनुरोध अस्वीकार कर दिया गया। जानकारी के लिए परिवारपे खोलें।</string>
+    <string name="notif_payment_expired_title">भुगतान अनुरोध समाप्त</string>
+    <string name="notif_payment_expired_body">समय पर किसी ने मंज़ूरी नहीं दी। जानकारी के लिए परिवारपे खोलें।</string>
+    <string name="notif_payment_cancelled_title">भुगतान रद्द</string>
+    <string name="notif_payment_cancelled_body">भुगतान अनुरोध रद्द कर दिया गया। जानकारी के लिए परिवारपे खोलें।</string>
+    <string name="notif_confirm_needed_title">कृपया भुगतान की पुष्टि करें</string>
+    <string name="notif_confirm_needed_body">क्या भुगतान हो गया? पुष्टि के लिए परिवारपे खोलें।</string>
+    <string name="notif_safety_alert_title">सुरक्षा अलर्ट</string>
+    <string name="notif_safety_alert_body">कृपया तुरंत अपने परिवार के सदस्य से संपर्क करें।</string>
+    <string name="notif_fraud_reported_title">धोखाधड़ी की रिपोर्ट</string>
+    <string name="notif_fraud_reported_body">परिवार के एक सदस्य ने संभावित धोखाधड़ी की सूचना दी। जानकारी के लिए परिवारपे खोलें।</string>
+    <string name="notif_family_updated_title">परिवार अपडेट हुआ</string>
+    <string name="notif_family_updated_body">परिवार की जानकारी बदली है। देखने के लिए परिवारपे खोलें।</string>
+    <string name="notif_rules_updated_title">परिवार के नियम अपडेट हुए</string>
+    <string name="notif_rules_updated_body">परिवार के भुगतान नियम बदले हैं। देखने के लिए परिवारपे खोलें।</string>
+    <string name="notif_generic_title">परिवारपे</string>
+    <string name="notif_generic_body">आपके लिए नया अपडेट है। परिवारपे खोलें।</string>
 </resources>

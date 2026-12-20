@@ -197,6 +197,33 @@ class ApiClient(
         }
 
     // ---------------------------------------------------------------------
+    // Real-time + push (M3, D-13)
+    // ---------------------------------------------------------------------
+
+    suspend fun getWsTicket(): WsTicket =
+        authorized(HttpMethod.Post, "/v1/ws/ticket", "") { body ->
+            json.decodeFromString<WsTicket>(body)
+        }
+
+    suspend fun setPushToken(pushToken: String) {
+        authorized(
+            HttpMethod.Put,
+            "/v1/devices/me/push-token",
+            json.encodeToString(PushTokenRequest(pushToken)),
+        ) { }
+    }
+
+    /** Returns the current access token, refreshing it once when absent. */
+    suspend fun ensureAccessToken(): String? {
+        val token = session.accessToken
+        if (token != null) return token
+        return refreshTokensLocked(null)
+    }
+
+    /** Rotates the token pair once (single-flight), for WebSocket handshake retries. */
+    suspend fun refreshAccessToken(): String? = refreshTokensLocked(session.accessToken)
+
+    // ---------------------------------------------------------------------
     // HTTP plumbing
     // ---------------------------------------------------------------------
 
