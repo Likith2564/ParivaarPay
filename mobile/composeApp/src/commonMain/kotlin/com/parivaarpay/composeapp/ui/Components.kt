@@ -1,17 +1,27 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalResourceApi::class)
 
 package com.parivaarpay.composeapp.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,17 +55,25 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -63,25 +82,32 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parivaarpay.composeapp.generated.resources.Res
 import com.parivaarpay.composeapp.generated.resources.app_name
+import com.parivaarpay.composeapp.generated.resources.brand_logo
 import com.parivaarpay.composeapp.generated.resources.cd_back
 import com.parivaarpay.composeapp.generated.resources.cd_read_aloud
 import com.parivaarpay.composeapp.generated.resources.maa_amount_merchant_badge
 import com.parivaarpay.composeapp.generated.resources.maa_amount_person_badge
 import com.parivaarpay.composeapp.generated.resources.onboarding_subtitle
+import com.parivaarpay.composeapp.generated.resources.splash_story_1
+import com.parivaarpay.composeapp.generated.resources.splash_story_2
+import com.parivaarpay.composeapp.generated.resources.splash_story_3
 import com.parivaarpay.composeapp.i18n.errorText
 import com.parivaarpay.composeapp.i18n.riskLevelText
 import com.parivaarpay.composeapp.i18n.riskPalette
+import com.parivaarpay.composeapp.theme.ApplyStatusBarAppearance
 import com.parivaarpay.composeapp.theme.BorderSubtle
 import com.parivaarpay.composeapp.theme.BrandEmerald100
 import com.parivaarpay.composeapp.theme.BrandEmerald50
 import com.parivaarpay.composeapp.theme.BrandEmerald600
 import com.parivaarpay.composeapp.theme.BrandEmerald700
 import com.parivaarpay.composeapp.theme.BrandEmerald900
+import com.parivaarpay.composeapp.theme.BrandNavy
 import com.parivaarpay.composeapp.theme.InfoBlueBg
 import com.parivaarpay.composeapp.theme.InfoBlueBorder
 import com.parivaarpay.composeapp.theme.InfoBlueText
 import com.parivaarpay.composeapp.theme.LocalMaaMode
 import com.parivaarpay.composeapp.theme.ParivaarType
+import com.parivaarpay.composeapp.theme.brandStyle
 import com.parivaarpay.composeapp.theme.RiskGreenText
 import com.parivaarpay.composeapp.theme.RiskRedBg
 import com.parivaarpay.composeapp.theme.RiskRedBorder
@@ -97,6 +123,10 @@ import com.parivaarpay.composeapp.theme.TextSecondary
 import com.parivaarpay.composeapp.theme.TextTertiary
 import com.parivaarpay.shared.domain.Money
 import com.parivaarpay.shared.domain.RiskLevels
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.ExperimentalResourceApi
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 // ---------------------------------------------------------------------------
@@ -123,66 +153,174 @@ fun LoadingView(modifier: Modifier = Modifier, message: String? = null) {
     }
 }
 
-/** Brand mark used on splash / onboarding: trusted emerald shield. */
+/** Brand mark used on splash / onboarding: the ParivaarPay family-shield tile. */
 @Composable
 fun BrandMark(size: Dp, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier.size(size),
-        shape = RoundedCornerShape(size * 0.29f),
-        color = BrandEmerald700,
-        shadowElevation = 0.dp,
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            ShieldGlyph(
-                tint = Color.White,
-                check = true,
-                modifier = Modifier.size(size * 0.6f),
+    val shape = RoundedCornerShape(size * 0.225f)
+    Image(
+        painter = painterResource(Res.drawable.brand_logo),
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        modifier = modifier
+            .size(size)
+            .shadow(
+                elevation = size * 0.16f,
+                shape = shape,
+                clip = false,
+                ambientColor = Color(0x3324436F),
+                spotColor = Color(0x3324436F),
             )
-        }
-    }
+            .clip(shape),
+    )
 }
 
-/** Calm branded splash shown while the app boots and pairs the device. */
+/** Calm branded splash: mark, wordmark, tagline and a short story of how ParivaarPay works. */
 @Composable
 fun BrandSplash(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "splashPulse")
-    val scale by transition.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.04f,
+    ApplyStatusBarAppearance(darkChrome = false)
+    val logoScale = remember { Animatable(0.72f) }
+    val logoAlpha = remember { Animatable(0f) }
+    val textAlpha = remember { Animatable(0f) }
+    val textShift = remember { Animatable(24f) }
+    var storyIndex by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(Unit) {
+        launch { logoAlpha.animateTo(1f, tween(durationMillis = 420, easing = FastOutSlowInEasing)) }
+        launch { logoScale.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 360f)) }
+        launch {
+            delay(220)
+            textAlpha.animateTo(1f, tween(durationMillis = 480, easing = FastOutSlowInEasing))
+            textShift.animateTo(0f, tween(durationMillis = 520, easing = FastOutSlowInEasing))
+        }
+        launch {
+            delay(1000)
+            storyIndex = 1
+            delay(750)
+            storyIndex = 2
+        }
+    }
+
+    val halo = rememberInfiniteTransition(label = "splashHalo")
+    val haloScale by halo.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.26f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
+            animation = tween(durationMillis = 1900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
         ),
-        label = "splashScale",
+        label = "haloScale",
     )
-    Column(
-        modifier = modifier.fillMaxSize().padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+    val haloAlpha by halo.animateFloat(
+        initialValue = 0.36f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "haloAlpha",
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFFFDFCF9), SurfaceCanvas, Color(0xFFF0F5F1)),
+                ),
+            ),
+        contentAlignment = Alignment.Center,
     ) {
-        BrandMark(
-            size = 96.dp,
-            modifier = Modifier.graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            },
-        )
-        Spacer(Modifier.height(24.dp))
-        Text(
-            text = stringResource(Res.string.app_name),
-            style = MaterialTheme.typography.headlineMedium,
-            color = BrandEmerald900,
-            fontWeight = FontWeight.Bold,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = stringResource(Res.string.onboarding_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = TextSecondary,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(32.dp))
-        CircularProgressIndicator(color = BrandEmerald600, strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp))
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(modifier = Modifier.size(172.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .size(132.dp)
+                        .graphicsLayer {
+                            scaleX = haloScale
+                            scaleY = haloScale
+                            alpha = haloAlpha * logoAlpha.value
+                        }
+                        .border(1.5.dp, BrandEmerald700, CircleShape),
+                )
+                BrandMark(
+                    size = 112.dp,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = logoAlpha.value
+                        scaleX = logoScale.value
+                        scaleY = logoScale.value
+                    },
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(Res.string.app_name),
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.4).sp,
+                ),
+                color = BrandNavy,
+                modifier = Modifier.graphicsLayer {
+                    alpha = textAlpha.value
+                    translationY = textShift.value
+                },
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(Res.string.onboarding_subtitle),
+                style = MaterialTheme.typography.bodyLarge,
+                color = TextSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 24.dp).graphicsLayer {
+                    alpha = textAlpha.value
+                    translationY = textShift.value
+                },
+            )
+            Spacer(Modifier.height(40.dp))
+            Box(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 24.dp),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                AnimatedContent(
+                    targetState = storyIndex,
+                    transitionSpec = {
+                        fadeIn(tween(durationMillis = 360)) togetherWith fadeOut(tween(durationMillis = 220))
+                    },
+                    label = "splashStory",
+                ) { index ->
+                    val story = when (index) {
+                        0 -> Res.string.splash_story_1
+                        1 -> Res.string.splash_story_2
+                        else -> Res.string.splash_story_3
+                    }
+                    Text(
+                        text = stringResource(story),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = BrandNavy.copy(alpha = 0.86f),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                repeat(3) { index ->
+                    val active = index == storyIndex
+                    Box(
+                        modifier = Modifier
+                            .height(4.dp)
+                            .width(if (active) 20.dp else 6.dp)
+                            .clip(CircleShape)
+                            .background(if (active) BrandEmerald700 else BorderSubtle),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -268,7 +406,7 @@ fun ParivaarButton(
 ) {
     val isMaa = LocalMaaMode.current
     val height = minHeight ?: if (isMaa) 68.dp else 54.dp
-    val shape = RoundedCornerShape(radius ?: if (isMaa) 20.dp else 16.dp)
+    val shape = RoundedCornerShape(radius ?: if (isMaa) 20.dp else 12.dp)
     val haptics = LocalHapticFeedback.current
     val interactive = enabled && !isLoading
     Button(
@@ -544,7 +682,6 @@ fun ScreenTopBar(
 @Composable
 fun RiskBadge(level: String, modifier: Modifier = Modifier) {
     val palette = riskPalette(level)
-    val icon = if (level == RiskLevels.GREEN) Icons.Filled.CheckCircle else Icons.Filled.Warning
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(50),
@@ -554,15 +691,20 @@ fun RiskBadge(level: String, modifier: Modifier = Modifier) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(icon, contentDescription = null, tint = palette.foreground, modifier = Modifier.size(14.dp))
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(palette.foreground),
+            )
             Text(
                 text = riskLevelText(level).uppercase(),
                 color = palette.foreground,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 0.6.sp,
+                letterSpacing = 0.4.sp,
             )
         }
     }
@@ -652,7 +794,7 @@ fun MoneyText(
 fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = TextSecondary) {
     Text(
         text = text.uppercase(),
-        style = ParivaarType.SectionLabel,
+        style = brandStyle(ParivaarType.SectionLabel),
         color = color,
         modifier = modifier,
     )

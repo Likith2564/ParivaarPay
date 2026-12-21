@@ -1,5 +1,8 @@
 <resources>
     <string name="app_name">परिवारपे</string>
+    <string name="splash_story_1">भुगतान के लिए कोई भी UPI QR स्कैन करें</string>
+    <string name="splash_story_2">परिवार हर अनुरोध की समीक्षा करता है</string>
+    <string name="splash_story_3">परिवार की मंज़ूरी के बाद ही भुगतान करें</string>
     <string name="loading">लोड हो रहा है…</string>
     <string name="retry">फिर कोशिश करें</string>
     <string name="back">वापस</string>
@@ -16,9 +19,9 @@
     <!-- Onboarding / mode selection (F-ONB-01) -->
     <string name="onboarding_title">परिवारपे</string>
     <string name="onboarding_subtitle">परिवार की मंज़ूरी से सुरक्षित भुगतान।</string>
-    <string name="onboarding_admin">मैं अपने परिवार के लिए सेट कर रहा/रही हूँ</string>
+    <string name="onboarding_admin">मुझे अपने परिवार के लिए सेटअप करना है</string>
     <string name="onboarding_join_protected">कोई मेरे लिए सेट कर रहा है</string>
-    <string name="onboarding_join_approver">मैं मददगार के रूप में जुड़ रहा/रही हूँ</string>
+    <string name="onboarding_join_approver">मुझे मददगार के रूप में जुड़ना है</string>
     <string name="onboarding_server_label">सर्वर पता</string>
     <string name="onboarding_server_help">स्थानीय परीक्षण के लिए अपने परिवारपे सर्वर का पता लिखें।</string>
     <string name="onboarding_server_save">सर्वर सहेजें</string>
@@ -31,7 +34,7 @@
     <string name="field_family_name">परिवार का नाम</string>
     <string name="field_admin_pin">एडमिन पिन (4 से 6 अंक)</string>
     <string name="field_confirm_pin">एडमिन पिन दोबारा लिखें</string>
-    <string name="admin_pin_help">यह पिन माँ के फ़ोन की सेटिंग्स की रक्षा करता है। इसे चैट में साझा न करें।</string>
+    <string name="admin_pin_help">यह पिन माँ के फ़ोन की सेटिंग्स सुरक्षित रखता है। इसे चैट में साझा न करें।</string>
     <string name="btn_create_family">परिवार बनाएँ</string>
     <string name="creating_family">परिवार बन रहा है…</string>
     <string name="validation_name_required">नाम लिखें</string>
@@ -76,7 +79,7 @@
     <string name="maa_my_shops">मेरी दुकानें</string>
     <string name="maa_call_admin">%1$s को कॉल करें</string>
     <string name="maa_settings">सेटिंग्स</string>
-    <string name="maa_settings_title">माता-पिता के फ़ोन की सेटिंग्स</string>
+    <string name="maa_settings_title">माँ के फ़ोन की सेटिंग्स</string>
     <string name="maa_settings_pin_prompt">सेटिंग्स खोलने के लिए एडमिन पिन लिखें</string>
     <string name="maa_settings_unlock">खोलें</string>
     <string name="maa_settings_language">भाषा बदलें</string>
@@ -98,14 +101,14 @@
     <string name="maa_amount_too_low">कम से कम ₹1 लिखें</string>
     <string name="maa_amount_too_high">यह परिवार की सीमा %1$s से ज़्यादा है</string>
     <string name="maa_amount_below_min">कम से कम %1$s लिखें</string>
-    <string name="btn_ask_family">परिवार से भुगतान के लिए कहें</string>
+    <string name="btn_ask_family">परिवार से भुगतान करने को कहें</string>
     <string name="sending_request">भेज रहे हैं…</string>
     <string name="keypad_backspace">⌫</string>
 
     <!-- Waiting screen (F-PAY-06..08) -->
     <string name="maa_waiting_title">परिवार का इंतज़ार है…</string>
     <string name="maa_waiting_detail">परिवार में किसी से कहें कि वे इस भुगतान को मंज़ूर करें।</string>
-    <string name="maa_waiting_approving">कोई भुगतान कर रहा है…</string>
+    <string name="maa_waiting_approving">परिवार का कोई सदस्य भुगतान कर रहा है…</string>
     <string name="maa_waiting_checking">परिवार से जाँच हो रही है कि भुगतान हुआ या नहीं…</string>
     <string name="maa_waiting_queued">अभी नेटवर्क नहीं है। ऑनलाइन होते ही आपका अनुरोध अपने आप भेज दिया जाएगा।</string>
     <string name="btn_cancel_request">अनुरोध रद्द करें</string>
@@ -114,30 +117,30 @@
     <!-- Paid screen (F-CONF-03..04) -->
     <string name="maa_paid_title">भुगतान सफल रहा</string>
     <string name="maa_paid_to">%1$s को भुगतान किया</string>
-    <string name="maa_paid_by_for">%1$s (%2$s के लिए)</string>
-    <string name="maa_paid_utr_label">UTR / संदर्भ</string>
+    <string name="maa_paid_by_for">%1$s · %2$s के लिए</string>
+    <string name="maa_paid_utr_label">संदर्भ (UTR)</string>
     <string name="maa_paid_time_label">समय</string>
-    <string name="maa_paid_spoken">पैसा चला गया</string>
+    <string name="maa_paid_spoken">पैसे भेज दिए गए हैं</string>
     <string name="maa_paid_done">हो गया</string>
 
     <!-- Not paid screen (F-CONF-05) -->
     <string name="maa_not_paid_title">भुगतान नहीं हुआ</string>
     <string name="maa_not_paid_failed">UPI ऐप में भुगतान असफल हो गया।</string>
     <string name="maa_not_paid_declined">आपके परिवार ने यह भुगतान मना कर दिया।</string>
-    <string name="maa_not_paid_expired">समय पर किसी ने मंज़ूरी नहीं दी। फिर कोशिश करें या नकद दें।</string>
-    <string name="maa_not_paid_cancelled">आपने यह भुगतान अनुरोध रद्द किया।</string>
+    <string name="maa_not_paid_expired">समय पर किसी ने मंज़ूरी नहीं दी। फिर कोशिश करें या नकद भुगतान करें।</string>
+    <string name="maa_not_paid_cancelled">आपने यह भुगतान अनुरोध रद्द कर दिया।</string>
     <string name="maa_not_paid_spoken">भुगतान नहीं हुआ</string>
     <string name="maa_not_paid_retry">फिर कोशिश करें</string>
 
     <!-- My shops -->
     <string name="shops_title">मेरी दुकानें</string>
-    <string name="shops_empty">अभी कोई दुकान सहेजी नहीं गई। %1$s से कहें कि वे आपकी पुरानी दुकानें जोड़ दें।</string>
+    <string name="shops_empty">अभी कोई दुकान सहेजी नहीं गई है। %1$s से कहें कि वे आपकी नियमित दुकानें जोड़ दें।</string>
     <string name="shops_tap_to_pay">भुगतान के लिए दबाएँ</string>
 
     <!-- Decline reasons (client localized) -->
-    <string name="decline_SUSPICIOUS">यह धोखाधड़ी हो सकती है</string>
+    <string name="decline_SUSPICIOUS">यह ठगी हो सकती है</string>
     <string name="decline_WRONG_AMOUNT">राशि गलत है</string>
-    <string name="decline_NOT_RECOGNISED">मैं इस व्यक्ति/दुकान को नहीं जानता</string>
+    <string name="decline_NOT_RECOGNISED">मुझे यह व्यक्ति/दुकान नहीं पता</string>
     <string name="decline_DUPLICATE">यह दोहरा भुगतान है</string>
     <string name="decline_OTHER">कोई और कारण</string>
 
@@ -162,10 +165,10 @@
     <string name="reason_WHATSAPP_UNKNOWN_CALL">अनजान नंबर से WhatsApp कॉल चल रही है</string>
     <string name="reason_UNKNOWN_CALL_LONG">अनजान कॉल %1$d मिनट से चल रही है</string>
     <string name="reason_INTERNATIONAL_CALL">%1$s से अंतरराष्ट्रीय कॉल</string>
-    <string name="reason_SCREEN_SHARE_APP">हाल में स्क्रीन शेयर करने वाला ऐप इस्तेमाल हुआ</string>
+    <string name="reason_SCREEN_SHARE_APP">हाल ही में स्क्रीन शेयरिंग ऐप इस्तेमाल हुआ</string>
     <string name="reason_PERSON_NOT_SHOP">दुकान नहीं, व्यक्ति को भुगतान</string>
-    <string name="reason_NEW_PAYEE">इस व्यक्ति/दुकान को पहली बार भुगतान</string>
-    <string name="reason_AMOUNT_UNUSUAL">राशि आम राशि से %1$s गुना है</string>
+    <string name="reason_NEW_PAYEE">इस व्यक्ति/दुकान को पहला भुगतान</string>
+    <string name="reason_AMOUNT_UNUSUAL">राशि सामान्य से %1$s गुना है</string>
     <string name="reason_LARGE_AMOUNT">बड़ी राशि (₹10,000 या ज़्यादा)</string>
     <string name="reason_NIGHT_TIME">रात में भुगतान (%1$d:00 बजे)</string>
     <string name="reason_QR_FROM_IMAGE">QR कैमरे से नहीं, तस्वीर से लिया गया</string>
@@ -175,8 +178,8 @@
     <string name="request_merchant_badge">दुकान</string>
     <string name="request_person_badge">व्यक्ति</string>
     <string name="request_requested_by">%1$s भुगतान करना चाहते हैं</string>
-    <string name="request_time">अनुरोध %1$s पर</string>
-    <string name="request_paid_at">भुगतान %1$s पर</string>
+    <string name="request_time">अनुरोध का समय %1$s</string>
+    <string name="request_paid_at">भुगतान का समय %1$s</string>
     <string name="request_utr">UTR: %1$s</string>
     <string name="btn_pay_with_upi">UPI ऐप से भुगतान करें</string>
     <string name="btn_call_maa">%1$s को कॉल करें</string>
@@ -190,7 +193,7 @@
     <string name="btn_confirm_no">नहीं, नहीं हुआ</string>
     <string name="btn_confirm_unsure">पक्का नहीं पता</string>
     <string name="confirm_dialog_title">क्या भुगतान हो गया?</string>
-    <string name="confirm_dialog_body">UPI ऐप ने साफ़ नतीजा नहीं दिया। कृपया जाँचकर पुष्टि करें।</string>
+    <string name="confirm_dialog_body">UPI ऐप ने साफ़ नतीजा नहीं दिया। कृपया जाँच कर पुष्टि करें।</string>
     <string name="decline_dialog_title">आप क्यों मना कर रहे हैं?</string>
     <string name="decline_note_hint">नोट (वैकल्पिक)</string>
     <string name="btn_submit_decline">अनुरोध मना करें</string>
@@ -215,8 +218,8 @@
     <string name="btn_invite_protected">माँ को आमंत्रित करें</string>
     <string name="invite_title_approver">मददगार को आमंत्रित करें</string>
     <string name="invite_title_protected">माँ को आमंत्रित करें</string>
-    <string name="invite_instructions">यह QR इस फ़ोन पर दिखाएँ, या लिंक साझा करें। यह एक बार चलता है और 24 घंटे में समाप्त हो जाता है।</string>
-    <string name="invite_expires">समाप्ति %1$s</string>
+    <string name="invite_instructions">यह QR इस फ़ोन पर दिखाएँ, या लिंक साझा करें। इसका उपयोग केवल एक बार हो सकता है और यह 24 घंटे में समाप्त हो जाता है।</string>
+    <string name="invite_expires">%1$s तक मान्य</string>
     <string name="btn_copy_link">लिंक कॉपी करें</string>
     <string name="btn_share_link">लिंक साझा करें</string>
     <string name="please_wait">कृपया रुकें…</string>
@@ -228,17 +231,17 @@
     <string name="error_unauthenticated">कृपया फिर से साइन इन करें।</string>
     <string name="error_token_expired">सत्र समाप्त हो गया। कृपया फिर कोशिश करें।</string>
     <string name="error_token_stale">सत्र बदल गया। कृपया फिर कोशिश करें।</string>
-    <string name="error_token_reused">सुरक्षा के लिए यह फ़ोन साइन आउट कर दिया गया। कृपया फिर से सेट करें।</string>
+    <string name="error_token_reused">सुरक्षा के लिए यह फ़ोन साइन आउट कर दिया गया। कृपया फिर से सेटअप करें।</string>
     <string name="error_challenge_invalid">इस फ़ोन की पुष्टि नहीं हो सकी। कृपया फिर कोशिश करें।</string>
     <string name="error_invalid_signature">इस फ़ोन की पुष्टि नहीं हो सकी। कृपया फिर कोशिश करें।</string>
     <string name="error_invalid_pin">एडमिन पिन गलत है।</string>
-    <string name="error_invalid_unlock_token">अनलॉक समाप्त हो गया। पिन दोबारा लिखें।</string>
+    <string name="error_invalid_unlock_token">अनलॉक की अवधि समाप्त हो गई। पिन दोबारा लिखें।</string>
     <string name="error_invalid_recovery_code">रिकवरी कोड गलत है।</string>
     <string name="error_recovery_invalid">रिकवरी अनुरोध सही नहीं है।</string>
     <string name="error_recovery_not_found">रिकवरी अनुरोध नहीं मिला।</string>
-    <string name="error_recovery_pending">एक रिकवरी पहले से बाकी है।</string>
+    <string name="error_recovery_pending">रिकवरी पहले से चल रही है।</string>
     <string name="error_recovery_unavailable">रिकवरी उपलब्ध नहीं है।</string>
-    <string name="error_forbidden">यह काम इस खाते के लिए नहीं है।</string>
+    <string name="error_forbidden">यह कार्रवाई इस खाते के लिए अनुमत नहीं है।</string>
     <string name="error_device_not_found">यह डिवाइस दर्ज नहीं है। कृपया फिर कोशिश करें।</string>
     <string name="error_not_found">नहीं मिला।</string>
     <string name="error_member_not_found">परिवार का सदस्य नहीं मिला।</string>
@@ -248,9 +251,9 @@
     <string name="error_invite_already_redeemed">यह आमंत्रण पहले इस्तेमाल हो चुका है।</string>
     <string name="error_already_in_family">यह फ़ोन पहले से एक परिवार में है।</string>
     <string name="error_member_limit_reached">परिवार में सदस्यों की अधिकतम संख्या पूरी हो गई है।</string>
-    <string name="error_invite_limit_reached">बहुत ज़्यादा आमंत्रण हैं। बाद में कोशिश करें।</string>
+    <string name="error_invite_limit_reached">आमंत्रण की सीमा पूरी हो गई है। बाद में कोशिश करें।</string>
     <string name="error_last_admin">परिवार को एक एडमिन चाहिए।</string>
-    <string name="error_transfer_pending">एडमिन बदलने का अनुरोध पहले से बाकी है।</string>
+    <string name="error_transfer_pending">एडमिन बदलाव पहले से चल रहा है।</string>
     <string name="error_target_not_eligible">यह सदस्य एडमिन नहीं बन सकता।</string>
     <string name="error_no_pending_transfer">कोई एडमिन बदलाव अनुरोध बाकी नहीं है।</string>
     <string name="error_already_cosigned">इस अनुरोध को पहले ही मंज़ूरी मिल चुकी है।</string>
@@ -266,36 +269,37 @@
     <string name="error_idempotency_key_reused">अनुरोध में गड़बड़ी है। कृपया फिर कोशिश करें।</string>
     <string name="error_idempotency_in_progress">अनुरोध पहले से चल रहा है।</string>
     <string name="error_admin_pin_locked">बहुत बार गलत पिन लिखा गया। बाद में कोशिश करें।</string>
-    <string name="error_rate_limited">बहुत बार कोशिश हुई। रुककर फिर कोशिश करें।</string>
-    <string name="error_method_not_allowed">यह काम समर्थित नहीं है।</string>
+    <string name="error_rate_limited">बहुत अधिक कोशिशें हो गईं। कृपया थोड़ी देर रुककर फिर कोशिश करें।</string>
+    <string name="error_method_not_allowed">यह कार्रवाई समर्थित नहीं है।</string>
     <string name="error_not_ready">सर्वर शुरू हो रहा है। कृपया फिर कोशिश करें।</string>
     <string name="error_internal">सर्वर में गड़बड़ी। कृपया फिर कोशिश करें।</string>
     <string name="cd_read_aloud">पढ़कर सुनाएँ</string>
     <string name="cd_back">वापस जाएँ</string>
     <string name="cd_close">बंद करें</string>
     <string name="keypad_clear">C</string>
-    <string name="maa_home_scan_subtitle">किसी भी दुकान का QR कोड दिखाएँ</string>
+    <string name="maa_home_scan_subtitle">दुकान के QR कोड पर कैमरा रखें</string>
     <string name="maa_home_tip">सुझाव: QR स्कैन करने से पैसे अपने आप नहीं जाते।</string>
     <string name="maa_last_payment">पिछला भुगतान</string>
     <string name="maa_waiting_asking">%1$s से भुगतान करने को कहा जा रहा है?</string>
     <string name="maa_waiting_please_wait">कृपया थोड़ी देर रुकें।</string>
     <string name="maa_paid_paid_by_label">किसने भुगतान किया</string>
     <string name="maa_paid_proof_title">भुगतान प्रमाण</string>
-    <string name="family_mode_eyebrow">परिवार पे</string>
-    <string name="family_needs_approval">आपकी मंजूरी चाहिए (%1$d)</string>
+    <string name="family_mode_eyebrow">परिवार भुगतान</string>
+    <string name="family_needs_approval">आपकी मंज़ूरी चाहिए (%1$d)</string>
     <string name="family_recent_activity">हाल की गतिविधि</string>
     <string name="btn_review_pay">जाँचें और भुगतान करें</string>
-    <string name="request_detail_title">मंजूरी का अनुरोध</string>
+    <string name="request_detail_title">मंज़ूरी का अनुरोध</string>
     <string name="request_score">स्कोर %1$d/100</string>
     <string name="btn_pay_anyway_countdown">फिर भी भुगतान करें (%1$s)</string>
     <string name="red_gate_unlocked">आपने परिवार से पुष्टि कर ली है। अब आप भुगतान कर सकते हैं।</string>
-    <string name="onboarding_choose_role">आप ParivaarPay का उपयोग कैसे करेंगे?</string>
+    <string name="onboarding_choose_role">आप परिवारपे का उपयोग कैसे करेंगे?</string>
     <string name="onboarding_server_advanced">सर्वर सेटिंग्स</string>
-    <string name="onboarding_admin_desc">अपना परिवार बनाएँ, माँ और सहायकों को आमंत्रित करें, और भुगतान मंजूर करें।</string>
+    <string name="onboarding_admin_desc">अपना परिवार बनाएँ, माँ और मददगारों को आमंत्रित करें, और भुगतान मंज़ूर करें।</string>
     <string name="onboarding_join_protected_desc">इस फ़ोन को सेट करने के लिए अपने परिवार का आमंत्रण उपयोग करें।</string>
-    <string name="onboarding_join_approver_desc">परिवार के भुगतान मंजूर करने में मदद के लिए आमंत्रण से जुड़ें।</string>
-    <string name="admin_setup_subtitle">आप परिवार के एडमिन होंगे। आगे आप माँ और सहायकों को जोड़ सकते हैं।</string>
+    <string name="onboarding_join_approver_desc">परिवार के भुगतान मंज़ूर करने में मदद के लिए आमंत्रण से जुड़ें।</string>
+    <string name="admin_setup_subtitle">आप परिवार के एडमिन होंगे। आगे आप माँ और मददगारों को जोड़ सकते हैं।</string>
     <string name="recovery_code_label">रिकवरी कोड</string>
     <string name="family_rules_title">परिवार के नियम</string>
     <string name="or_divider">या</string>
+    <string name="request_paid_by">%1$s ने भुगतान किया</string>
 </resources>

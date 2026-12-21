@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalResourceApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalResourceApi::class, ExperimentalLayoutApi::class)
 
 package com.parivaarpay.composeapp.ui
 
@@ -19,6 +19,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,8 +30,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -43,6 +47,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -60,6 +65,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -72,17 +79,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parivaarpay.composeapp.generated.resources.Res
 import com.parivaarpay.composeapp.generated.resources.*
-import com.parivaarpay.composeapp.i18n.errorText
 import com.parivaarpay.composeapp.state.MaaPayee
 import com.parivaarpay.composeapp.state.MaaScreen
 import com.parivaarpay.composeapp.state.MaaUiState
 import com.parivaarpay.composeapp.state.MaaViewModel
+import com.parivaarpay.composeapp.theme.ApplyStatusBarAppearance
 import com.parivaarpay.composeapp.theme.BorderSubtle
 import com.parivaarpay.composeapp.theme.BrandEmerald100
 import com.parivaarpay.composeapp.theme.BrandEmerald50
 import com.parivaarpay.composeapp.theme.BrandEmerald600
 import com.parivaarpay.composeapp.theme.BrandEmerald700
 import com.parivaarpay.composeapp.theme.BrandEmerald900
+import com.parivaarpay.composeapp.theme.BrandNavy
+import com.parivaarpay.composeapp.theme.BrandNavyDeep
 import com.parivaarpay.composeapp.theme.InfoBlueBg
 import com.parivaarpay.composeapp.theme.InfoBlueBorder
 import com.parivaarpay.composeapp.theme.InfoBlueText
@@ -100,6 +109,7 @@ import com.parivaarpay.composeapp.theme.SurfaceSubtle
 import com.parivaarpay.composeapp.theme.TextPrimary
 import com.parivaarpay.composeapp.theme.TextSecondary
 import com.parivaarpay.composeapp.theme.TextTertiary
+import com.parivaarpay.composeapp.theme.brandStyle
 import com.parivaarpay.shared.data.PaymentRequest
 import com.parivaarpay.shared.domain.Money
 import com.parivaarpay.shared.domain.RequestStatuses
@@ -124,6 +134,7 @@ private fun maaRoute(screen: MaaScreen): String = when (screen) {
 @Composable
 fun MaaModeRoot(vm: MaaViewModel) {
     val state by vm.state.collectAsState()
+    ApplyStatusBarAppearance(darkChrome = state.screen is MaaScreen.Home)
     MaaTheme {
         AnimatedContent(
             targetState = state.screen,
@@ -155,6 +166,100 @@ fun MaaModeRoot(vm: MaaViewModel) {
 }
 
 // ---------------------------------------------------------------------------
+// Shared Maa chrome
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun MaaTopBar(
+    title: String,
+    onBack: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (onBack != null) {
+            CircleIconSurface(onClick = onBack, size = 46.dp) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(Res.string.cd_back),
+                    tint = TextPrimary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+        Text(
+            text = title,
+            style = brandStyle(ParivaarType.MaaDisplayTitle),
+            color = TextPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        if (trailing != null) trailing()
+    }
+}
+
+@Composable
+private fun MaaBrandRow(modifier: Modifier = Modifier, trailing: @Composable () -> Unit) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        BrandMark(size = 32.dp)
+        Text(
+            text = stringResource(Res.string.app_name),
+            style = MaterialTheme.typography.labelMedium,
+            color = TextSecondary,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.2.sp,
+        )
+        Spacer(Modifier.weight(1f))
+        trailing()
+    }
+}
+
+@Composable
+private fun MaaBrandRowOnNavy(modifier: Modifier = Modifier, trailing: @Composable () -> Unit) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        BrandMark(size = 34.dp)
+        Text(
+            text = stringResource(Res.string.app_name),
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White.copy(alpha = 0.88f),
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.4.sp,
+        )
+        Spacer(Modifier.weight(1f))
+        trailing()
+    }
+}
+
+@Composable
+private fun MaaHeroSpeaker(onClick: () -> Unit) {
+    CircleIconSurface(
+        onClick = onClick,
+        containerColor = Color.White.copy(alpha = 0.12f),
+        borderColor = Color.White.copy(alpha = 0.22f),
+        size = 46.dp,
+        contentDescription = stringResource(Res.string.cd_read_aloud),
+    ) {
+        SpeakerGlyph(tint = Color.White, modifier = Modifier.size(24.dp))
+    }
+}
+
+@Composable
+private fun MaaDivider(modifier: Modifier = Modifier) {
+    Box(modifier = modifier.fillMaxWidth().height(1.dp).background(BorderSubtle))
+}
+
+// ---------------------------------------------------------------------------
 // Maa Home (spec §4.1)
 // ---------------------------------------------------------------------------
 
@@ -170,145 +275,172 @@ private fun MaaHomeScreen(state: MaaUiState, screen: MaaScreen.Home, vm: MaaView
     val today = vm.todayLabel()
     var showProof by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(SurfaceCanvas)
-            .systemBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(top = 14.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+    Column(modifier = Modifier.fillMaxSize().background(BrandNavyDeep).statusBarsPadding()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Brush.linearGradient(listOf(Color(0xFF1A4468), BrandNavyDeep)))
+                .padding(horizontal = 20.dp)
+                .padding(top = 16.dp, bottom = 28.dp),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = greeting,
-                    style = ParivaarType.MaaDisplayTitle,
-                    color = TextPrimary,
-                )
-                if (today.isNotBlank()) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = today,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                MaaBrandRowOnNavy {
+                    MaaHeroSpeaker(onClick = { vm.speak("$greeting. $scanLabel") })
                 }
-            }
-            SpeakerIconButton(onClick = { vm.speak("$greeting. $scanLabel") })
-        }
-
-        ErrorBanner(state.loadErrorCode)
-
-        val lastPaid = state.lastPaid
-        if (lastPaid != null) {
-            LastPaymentCard(
-                request = lastPaid,
-                time = vm.formatTime(lastPaid.updatedAt),
-                onClick = { showProof = true },
-            )
-        }
-
-        // Hero CTA: Scan and Pay
-        Surface(
-            onClick = {
-                vm.speak(scanLabel)
-                vm.scanQr()
-            },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 176.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = BrandEmerald700,
-            contentColor = Color.White,
-            shadowElevation = 0.dp,
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.16f),
-                    modifier = Modifier.size(64.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        QrGlyph(tint = Color.White, modifier = Modifier.size(32.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = greeting,
+                        style = brandStyle(ParivaarType.MaaDisplayTitle),
+                        color = Color.White,
+                    )
+                    if (today.isNotBlank()) {
+                        Text(
+                            text = today,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.72f),
+                        )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = scanLabel,
-                    style = ParivaarType.MaaDisplayTitle,
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = scanSubtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.86f),
-                    textAlign = TextAlign.Center,
-                )
             }
         }
-
-        // Secondary actions: My Shops | Call <admin>
-        Row(
-            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(SurfaceCanvas)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(top = 22.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            HomeActionCard(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                onClick = { vm.openShops() },
-                icon = { StorefrontGlyph(tint = BrandEmerald700, modifier = Modifier.size(26.dp)) },
-                iconBackground = BrandEmerald50,
-                label = stringResource(Res.string.maa_my_shops),
-            )
-            HomeActionCard(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                onClick = { vm.callAdmin() },
-                icon = {
-                    Icon(
-                        Icons.Filled.Call,
-                        contentDescription = null,
-                        tint = InfoBlueText,
-                        modifier = Modifier.size(24.dp),
-                    )
+            ErrorBanner(state.loadErrorCode)
+
+            val lastPaid = state.lastPaid
+            if (lastPaid != null) {
+                LastPaymentCard(
+                    request = lastPaid,
+                    time = vm.formatTime(lastPaid.updatedAt),
+                    onClick = { showProof = true },
+                )
+            }
+
+            // Hero CTA: Scan and Pay
+            Surface(
+                onClick = {
+                    vm.speak(scanLabel)
+                    vm.scanQr()
                 },
-                iconBackground = InfoBlueBg,
-                label = callLabel,
-            )
-        }
+                modifier = Modifier.fillMaxWidth().heightIn(min = 172.dp),
+                shape = RoundedCornerShape(26.dp),
+                color = BrandEmerald700,
+                contentColor = Color.White,
+                shadowElevation = 0.dp,
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.06f),
+                            radius = size.minDimension * 0.58f,
+                            center = androidx.compose.ui.geometry.Offset(size.width * 0.92f, size.height * 0.06f),
+                        )
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.05f),
+                            radius = size.minDimension * 0.44f,
+                            center = androidx.compose.ui.geometry.Offset(size.width * 0.04f, size.height * 1.04f),
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.26f)),
+                            modifier = Modifier.size(60.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                QrGlyph(tint = Color.White, modifier = Modifier.size(32.dp))
+                            }
+                        }
+                        Text(
+                            text = scanLabel,
+                            style = brandStyle(ParivaarType.MaaDisplayTitle),
+                            color = Color.White,
+                            textAlign = TextAlign.Center,
+                        )
+                        Text(
+                            text = scanSubtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.86f),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
 
-        Row(
-            modifier = Modifier.padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            ShieldGlyph(
-                tint = BrandEmerald700,
-                check = true,
-                modifier = Modifier.padding(top = 2.dp).size(22.dp),
-            )
-            Text(
-                text = stringResource(Res.string.maa_home_tip),
-                style = MaterialTheme.typography.bodyMedium,
+            // Secondary actions: My Shops | Call <admin>
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                HomeActionCard(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    onClick = { vm.openShops() },
+                    icon = { StorefrontGlyph(tint = BrandEmerald700, modifier = Modifier.size(24.dp)) },
+                    iconBackground = BrandEmerald50,
+                    label = stringResource(Res.string.maa_my_shops),
+                )
+                HomeActionCard(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    onClick = { vm.callAdmin() },
+                    icon = {
+                        Icon(
+                            Icons.Filled.Call,
+                            contentDescription = null,
+                            tint = InfoBlueText,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    },
+                    iconBackground = InfoBlueBg,
+                    label = callLabel,
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = BrandEmerald50,
+                border = BorderStroke(1.dp, BrandEmerald100),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    ShieldGlyph(
+                        tint = BrandEmerald700,
+                        check = true,
+                        modifier = Modifier.padding(top = 1.dp).size(22.dp),
+                    )
+                    Text(
+                        text = stringResource(Res.string.maa_home_tip),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = BrandEmerald900.copy(alpha = 0.86f),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            TextLinkButton(
+                text = stringResource(Res.string.maa_settings),
+                onClick = { vm.openSettings() },
+                modifier = Modifier.align(Alignment.CenterHorizontally),
                 color = TextSecondary,
-                modifier = Modifier.weight(1f),
             )
         }
-
-        TextLinkButton(
-            text = stringResource(Res.string.maa_settings),
-            onClick = { vm.openSettings() },
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-            color = TextSecondary,
-        )
     }
 
     if (showProof && state.lastPaid != null) {
@@ -324,63 +456,68 @@ private fun MaaHomeScreen(state: MaaUiState, screen: MaaScreen.Home, vm: MaaView
 private fun LastPaymentCard(request: PaymentRequest, time: String, onClick: () -> Unit) {
     AppCard(
         onClick = onClick,
-        containerColor = RiskGreenBg,
-        borderColor = RiskGreenBorder,
-        contentPadding = 16.dp,
+        radius = 20.dp,
+        contentPadding = 0.dp,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Surface(shape = CircleShape, color = BrandEmerald700, modifier = Modifier.size(42.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Filled.Check,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .fillMaxHeight()
+                    .background(BrandEmerald700),
+            )
+            Row(
+                modifier = Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = BrandEmerald50,
+                    border = BorderStroke(1.dp, BrandEmerald100),
+                    modifier = Modifier.size(42.dp),
                 ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = BrandEmerald700,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = stringResource(Res.string.maa_last_payment),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = RiskGreenText,
-                    )
-                    Text(
-                        text = time,
                         style = MaterialTheme.typography.labelSmall,
-                        color = RiskGreenText,
+                        color = BrandEmerald700,
+                        fontWeight = FontWeight.Bold,
                     )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
                     Text(
                         text = request.payeeName ?: request.payeeVpa,
                         style = MaterialTheme.typography.titleMedium,
                         color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(8.dp))
-                    MoneyText(
-                        paise = request.amountPaise,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = RiskGreenText,
-                        fontWeight = FontWeight.Bold,
+                    Text(
+                        text = time,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextTertiary,
+                        maxLines = 1,
                     )
                 }
+                Spacer(Modifier.width(4.dp))
+                MoneyText(
+                    paise = request.amountPaise,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
     }
@@ -397,19 +534,33 @@ private fun HomeActionCard(
     AppCard(
         onClick = onClick,
         modifier = modifier,
-        contentPadding = 16.dp,
+        radius = 22.dp,
+        contentPadding = 14.dp,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Surface(shape = CircleShape, color = iconBackground, modifier = Modifier.size(48.dp)) {
-                Box(contentAlignment = Alignment.Center) { icon() }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Surface(shape = CircleShape, color = iconBackground, modifier = Modifier.size(46.dp)) {
+                    Box(contentAlignment = Alignment.Center) { icon() }
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = TextTertiary,
+                    modifier = Modifier.size(18.dp),
+                )
             }
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleMedium,
                 color = TextPrimary,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -418,9 +569,19 @@ private fun HomeActionCard(
 }
 
 @Composable
+private fun paidByDetail(approver: String, requester: String): String {
+    return when {
+        approver.isBlank() -> ""
+        requester.isBlank() || requester == approver -> approver
+        else -> stringResource(Res.string.maa_paid_by_for, approver, requester)
+    }
+}
+
+@Composable
 private fun PaymentProofDialog(request: PaymentRequest, vm: MaaViewModel, onDismiss: () -> Unit) {
     val approver = vm.memberName(request.decidedBy)
     val requester = vm.memberName(request.requesterId)
+    val paidBy = paidByDetail(approver, requester)
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = SurfaceCard,
@@ -430,6 +591,8 @@ private fun PaymentProofDialog(request: PaymentRequest, vm: MaaViewModel, onDism
                 text = stringResource(Res.string.maa_paid_proof_title),
                 style = MaterialTheme.typography.titleLarge,
                 color = TextPrimary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
             )
         },
         text = {
@@ -452,26 +615,34 @@ private fun PaymentProofDialog(request: PaymentRequest, vm: MaaViewModel, onDism
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(2.dp))
-                if (approver.isNotBlank()) {
-                    ReceiptRow(
-                        label = stringResource(Res.string.maa_paid_paid_by_label),
-                        value = stringResource(
-                            Res.string.maa_paid_by_for,
-                            approver,
-                            requester.ifBlank { request.payeeName ?: "" },
-                        ),
-                    )
-                }
-                ReceiptRow(
-                    label = stringResource(Res.string.maa_paid_time_label),
-                    value = vm.formatTime(request.updatedAt),
-                )
-                if (!request.upiTxnRef.isNullOrBlank()) {
-                    ReceiptRow(
-                        label = stringResource(Res.string.maa_paid_utr_label),
-                        value = request.upiTxnRef.orEmpty(),
-                        mono = true,
-                    )
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = SurfaceSubtle,
+                    border = BorderStroke(1.dp, BorderSubtle),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (paidBy.isNotBlank()) {
+                            ReceiptRow(
+                                label = stringResource(Res.string.maa_paid_paid_by_label),
+                                value = paidBy,
+                            )
+                        }
+                        ReceiptRow(
+                            label = stringResource(Res.string.maa_paid_time_label),
+                            value = vm.formatTime(request.updatedAt),
+                        )
+                        if (!request.upiTxnRef.isNullOrBlank()) {
+                            ReceiptRow(
+                                label = stringResource(Res.string.maa_paid_utr_label),
+                                value = request.upiTxnRef.orEmpty(),
+                                mono = true,
+                            )
+                        }
+                    }
                 }
             }
         },
@@ -501,11 +672,15 @@ private fun MaaScanErrorScreen(screen: MaaScreen.ScanError, vm: MaaViewModel) {
             .systemBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
-            .padding(top = 12.dp, bottom = 28.dp),
+            .padding(top = 10.dp, bottom = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            CircleIconSurface(onClick = { vm.dismissScanError() }) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            CircleIconSurface(onClick = { vm.dismissScanError() }, size = 46.dp) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = stringResource(Res.string.cd_back),
@@ -513,15 +688,14 @@ private fun MaaScanErrorScreen(screen: MaaScreen.ScanError, vm: MaaViewModel) {
                     modifier = Modifier.size(20.dp),
                 )
             }
-            Spacer(Modifier.weight(1f))
             SpeakerIconButton(onClick = { vm.speak(message) })
         }
         Spacer(Modifier.height(36.dp))
         Surface(
             shape = CircleShape,
             color = RiskRedBg,
-            border = BorderStroke(1.dp, RiskRedBorder),
-            modifier = Modifier.size(104.dp),
+            border = BorderStroke(1.5.dp, RiskRedBorder),
+            modifier = Modifier.size(108.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
@@ -532,14 +706,14 @@ private fun MaaScanErrorScreen(screen: MaaScreen.ScanError, vm: MaaViewModel) {
                 )
             }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(22.dp))
         Text(
             text = message,
-            style = ParivaarType.MaaDisplayTitle,
+            style = brandStyle(ParivaarType.MaaDisplayTitle),
             color = TextPrimary,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(32.dp))
         PrimaryButton(
             text = stringResource(Res.string.scan_again),
             onClick = { vm.scanQr() },
@@ -583,6 +757,14 @@ private fun MaaAmountScreen(state: MaaUiState, screen: MaaScreen.Amount, vm: Maa
     val fixed = screen.payee.fixedAmountPaise != null
     val validation = amountValidationMessage(screen.validationKey, screen, maxAmount)
     val askLabel = stringResource(if (fixed) Res.string.maa_amount_fixed else Res.string.maa_amount_ask)
+    val limitText = buildString {
+        append(stringResource(Res.string.maa_amount_limit, Money.formatIndian(maxAmount)))
+        val min = screen.payee.minAmountPaise
+        if (min != null && min > 0) {
+            append(" · ")
+            append(stringResource(Res.string.maa_amount_min, Money.formatIndian(min)))
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -592,10 +774,10 @@ private fun MaaAmountScreen(state: MaaUiState, screen: MaaScreen.Amount, vm: Maa
             .imePadding(),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CircleIconSurface(onClick = { vm.goHome() }) {
+            CircleIconSurface(onClick = { vm.goHome() }, size = 46.dp) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = stringResource(Res.string.cd_back),
@@ -616,33 +798,67 @@ private fun MaaAmountScreen(state: MaaUiState, screen: MaaScreen.Amount, vm: Maa
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 20.dp)
+                .padding(top = 8.dp, bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                text = screen.payee.name,
-                style = MaterialTheme.typography.titleLarge,
-                color = TextPrimary,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(6.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                PayeeBadge(isMerchant = screen.payee.isMerchant)
-                Text(
-                    text = screen.payee.vpa,
-                    style = ParivaarType.VpaMono,
-                    color = TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            AppCard(radius = 22.dp, contentPadding = 16.dp) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = BrandEmerald50,
+                        border = BorderStroke(1.dp, BrandEmerald100),
+                        modifier = Modifier.size(54.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (screen.payee.isMerchant) {
+                                StorefrontGlyph(tint = BrandEmerald700, modifier = Modifier.size(25.dp))
+                            } else {
+                                Icon(
+                                    Icons.Filled.Person,
+                                    contentDescription = null,
+                                    tint = BrandEmerald700,
+                                    modifier = Modifier.size(25.dp),
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = screen.payee.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        PayeeBadge(isMerchant = screen.payee.isMerchant)
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = SurfaceSubtle,
+                        ) {
+                            Text(
+                                text = screen.payee.vpa,
+                                style = brandStyle(ParivaarType.VpaMono),
+                                color = TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(18.dp))
             MoneyText(
                 paise = amount ?: 0L,
-                style = ParivaarType.MaaAmountHero,
+                style = brandStyle(ParivaarType.MaaAmountHero),
                 color = if (amount != null) BrandEmerald900 else TextTertiary,
                 textAlign = TextAlign.Center,
             )
@@ -652,42 +868,43 @@ private fun MaaAmountScreen(state: MaaUiState, screen: MaaScreen.Amount, vm: Maa
                 color = TextSecondary,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = buildString {
-                    append(stringResource(Res.string.maa_amount_limit, Money.formatIndian(maxAmount)))
-                    val min = screen.payee.minAmountPaise
-                    if (min != null && min > 0) {
-                        append(" · ")
-                        append(stringResource(Res.string.maa_amount_min, Money.formatIndian(min)))
-                    }
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary,
-                textAlign = TextAlign.Center,
-            )
             Spacer(Modifier.height(8.dp))
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = SurfaceSubtle,
+                border = BorderStroke(1.dp, BorderSubtle),
+            ) {
+                Text(
+                    text = limitText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
             if (!fixed) {
+                Spacer(Modifier.height(12.dp))
                 MaaKeypad(
                     onDigit = { vm.onAmountDigit(it) },
                     onClear = { vm.onAmountClear() },
                     onBackspace = { vm.onAmountBackspace() },
                 )
-                Spacer(Modifier.height(8.dp))
             }
         }
 
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 6.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ErrorBanner(screen.errorCode)
             ValidationBanner(validation)
             if (screen.submitting) {
-                PrimaryButton(
+                ParivaarButton(
                     text = stringResource(Res.string.sending_request),
                     onClick = {},
+                    modifier = Modifier.fillMaxWidth(),
                     enabled = false,
+                    isLoading = true,
                 )
             } else {
                 ParivaarButton(
@@ -710,12 +927,12 @@ private fun MaaKeypad(onDigit: (Char) -> Unit, onClear: () -> Unit, onBackspace:
     )
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         for (row in rows) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 for (ch in row) {
                     KeypadKey(onClick = { onDigit(ch) }, modifier = Modifier.weight(1f)) {
@@ -731,14 +948,16 @@ private fun MaaKeypad(onDigit: (Char) -> Unit, onClear: () -> Unit, onBackspace:
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             KeypadKey(onClick = onClear, modifier = Modifier.weight(1f), containerColor = SurfaceSubtle) {
                 Text(
                     text = stringResource(Res.string.keypad_clear),
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     color = TextSecondary,
                     fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
             KeypadKey(onClick = { onDigit('0') }, modifier = Modifier.weight(1f)) {
@@ -769,8 +988,8 @@ private fun KeypadKey(
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onClick()
         },
-        modifier = modifier.height(64.dp),
-        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.height(60.dp),
+        shape = RoundedCornerShape(16.dp),
         color = containerColor,
         border = BorderStroke(1.dp, BorderSubtle),
     ) {
@@ -815,85 +1034,105 @@ private fun MaaWaitingScreen(state: MaaUiState, screen: MaaScreen.Waiting, vm: M
         else -> stringResource(Res.string.maa_waiting_detail)
     }
     val adminLabel = stringResource(Res.string.maa_call_admin, adminName.ifBlank { stringResource(Res.string.role_admin_label) })
+    val showCancel = request?.status == RequestStatuses.PENDING || screen.queued
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(SurfaceCanvas)
-            .systemBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(top = 6.dp, bottom = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(11.dp),
+            .systemBarsPadding(),
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        MaaBrandRow(
+            modifier = Modifier.padding(horizontal = 20.dp).padding(top = 10.dp, bottom = 4.dp),
+        ) {
             SpeakerIconButton(onClick = { vm.speak(title) })
         }
-        BreathingShield()
-        Text(
-            text = title,
-            style = ParivaarType.MaaDisplayTitle,
-            color = TextPrimary,
-            textAlign = TextAlign.Center,
-        )
-        if (request != null) {
-            AppCard(contentPadding = 18.dp) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    MoneyText(
-                        paise = request.amountPaise,
-                        style = MaterialTheme.typography.displayMedium,
-                        color = BrandEmerald900,
-                        textAlign = TextAlign.Center,
-                    )
-                    Text(
-                        text = request.payeeName ?: request.payeeVpa,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = TextPrimary,
-                        textAlign = TextAlign.Center,
-                    )
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(top = 8.dp, bottom = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            BreathingShield()
+            Text(
+                text = title,
+                style = brandStyle(ParivaarType.MaaDisplayTitle),
+                color = TextPrimary,
+                textAlign = TextAlign.Center,
+            )
+            if (request != null) {
+                AppCard(radius = 24.dp, contentPadding = 18.dp) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        MoneyText(
+                            paise = request.amountPaise,
+                            style = MaterialTheme.typography.displayMedium,
+                            color = BrandEmerald900,
+                            textAlign = TextAlign.Center,
+                        )
+                        Text(
+                            text = request.payeeName ?: request.payeeVpa,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
-        }
-        Text(
-            text = detail,
-            style = MaterialTheme.typography.bodyLarge,
-            color = TextSecondary,
-            textAlign = TextAlign.Center,
-        )
-        if (!screen.queued) {
             Text(
-                text = stringResource(Res.string.maa_waiting_please_wait),
-                style = MaterialTheme.typography.bodyMedium,
+                text = detail,
+                style = MaterialTheme.typography.bodyLarge,
                 color = TextSecondary,
                 textAlign = TextAlign.Center,
             )
+            if (!screen.queued) {
+                Text(
+                    text = stringResource(Res.string.maa_waiting_please_wait),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextTertiary,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            ErrorBanner(screen.errorCode)
         }
-        ErrorBanner(screen.errorCode)
-        TintedButton(
-            text = adminLabel,
-            onClick = { vm.callAdmin() },
-            background = InfoBlueBg,
-            contentColor = InfoBlueText,
-            borderColor = InfoBlueBorder,
-            icon = Icons.Filled.Call,
-        )
-        if (request?.status == RequestStatuses.PENDING || screen.queued) {
-            SecondaryButton(
-                text = stringResource(if (screen.cancelling) Res.string.cancelling_request else Res.string.btn_cancel_request),
-                onClick = { vm.cancelActiveRequest() },
-                enabled = !screen.cancelling,
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(top = 6.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            TintedButton(
+                text = adminLabel,
+                onClick = { vm.callAdmin() },
+                background = InfoBlueBg,
+                contentColor = InfoBlueText,
+                borderColor = InfoBlueBorder,
+                icon = Icons.Filled.Call,
             )
-        }
-        if (request == null && !screen.queued) {
-            SecondaryButton(
-                text = stringResource(Res.string.back),
-                onClick = { vm.goHome() },
-            )
+            if (showCancel) {
+                SecondaryButton(
+                    text = stringResource(if (screen.cancelling) Res.string.cancelling_request else Res.string.btn_cancel_request),
+                    onClick = { vm.cancelActiveRequest() },
+                    enabled = !screen.cancelling,
+                )
+            }
+            if (request == null && !screen.queued) {
+                SecondaryButton(
+                    text = stringResource(Res.string.back),
+                    onClick = { vm.goHome() },
+                )
+            }
         }
     }
 }
@@ -911,7 +1150,7 @@ private fun BreathingShield() {
         ),
         label = "pulse",
     )
-    Box(modifier = Modifier.size(128.dp), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.size(124.dp), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val maxR = size.minDimension / 2f
             drawCircle(color = BrandEmerald600.copy(alpha = 0.08f), radius = maxR * pulse)
@@ -926,7 +1165,7 @@ private fun BreathingShield() {
         ShieldGlyph(
             tint = BrandEmerald700,
             check = true,
-            modifier = Modifier.size(46.dp),
+            modifier = Modifier.size(44.dp),
         )
     }
 }
@@ -942,79 +1181,112 @@ private fun MaaPaidScreen(state: MaaUiState, vm: MaaViewModel) {
     LaunchedEffect(request?.id) { vm.speak(spoken) }
     val approver = vm.memberName(request?.decidedBy)
     val requester = vm.memberName(request?.requesterId)
+    val paidBy = paidByDetail(approver, requester)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(RiskGreenBg)
+            .background(SurfaceCanvas)
             .systemBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
             .padding(top = 10.dp, bottom = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        MaaBrandRow {
             SpeakerIconButton(
                 onClick = { vm.speak(spoken) },
                 containerColor = SurfaceCard,
                 borderColor = RiskGreenBorder,
             )
         }
-        Spacer(Modifier.height(2.dp))
-        PaidTick()
-        Text(
-            text = stringResource(Res.string.maa_paid_title),
-            style = ParivaarType.MaaDisplayTitle,
-            color = BrandEmerald900,
-            textAlign = TextAlign.Center,
-        )
-        if (request != null) {
-            MoneyText(
-                paise = request.amountPaise,
-                style = ParivaarType.MaaAmountHero,
-                color = BrandEmerald900,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = request.payeeName ?: request.payeeVpa,
-                style = MaterialTheme.typography.titleLarge,
-                color = TextPrimary,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(2.dp))
-            AppCard(
-                containerColor = SurfaceCard,
-                borderColor = BrandEmerald100,
-                radius = 24.dp,
-                contentPadding = 18.dp,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (approver.isNotBlank()) {
-                        ReceiptRow(
-                            label = stringResource(Res.string.maa_paid_paid_by_label),
-                            value = stringResource(
-                                Res.string.maa_paid_by_for,
-                                approver,
-                                requester.ifBlank { request.payeeName ?: "" },
+
+        AppCard(
+            radius = 26.dp,
+            contentPadding = 0.dp,
+            borderColor = RiskGreenBorder,
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(BrandEmerald50, SurfaceCard),
                             ),
                         )
-                    }
-                    ReceiptRow(
-                        label = stringResource(Res.string.maa_paid_time_label),
-                        value = vm.formatTime(request.updatedAt),
-                    )
-                    if (!request.upiTxnRef.isNullOrBlank()) {
-                        ReceiptRow(
-                            label = stringResource(Res.string.maa_paid_utr_label),
-                            value = request.upiTxnRef.orEmpty(),
-                            mono = true,
+                        .padding(horizontal = 20.dp, vertical = 22.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        PaidTick(size = 84.dp)
+                        Text(
+                            text = stringResource(Res.string.maa_paid_title),
+                            style = brandStyle(ParivaarType.MaaDisplayTitle),
+                            color = BrandEmerald900,
+                            textAlign = TextAlign.Center,
                         )
+                    }
+                }
+                MaaDivider()
+                if (request != null) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        MoneyText(
+                            paise = request.amountPaise,
+                            style = brandStyle(ParivaarType.MaaAmountHero),
+                            color = BrandEmerald900,
+                            textAlign = TextAlign.Center,
+                        )
+                        Text(
+                            text = request.payeeName ?: request.payeeVpa,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = SurfaceSubtle,
+                            border = BorderStroke(1.dp, BorderSubtle),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                if (paidBy.isNotBlank()) {
+                                    ReceiptRow(
+                                        label = stringResource(Res.string.maa_paid_paid_by_label),
+                                        value = paidBy,
+                                    )
+                                }
+                                ReceiptRow(
+                                    label = stringResource(Res.string.maa_paid_time_label),
+                                    value = vm.formatTime(request.updatedAt),
+                                )
+                                if (!request.upiTxnRef.isNullOrBlank()) {
+                                    ReceiptRow(
+                                        label = stringResource(Res.string.maa_paid_utr_label),
+                                        value = request.upiTxnRef.orEmpty(),
+                                        mono = true,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
-        Spacer(Modifier.height(4.dp))
+
         PrimaryButton(
             text = stringResource(Res.string.maa_paid_done),
             onClick = { vm.goHome() },
@@ -1039,7 +1311,7 @@ private fun ReceiptRow(label: String, value: String, mono: Boolean = false) {
         Text(
             text = value,
             style = if (mono) {
-                ParivaarType.VpaMono
+                brandStyle(ParivaarType.VpaMono)
             } else {
                 MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
             },
@@ -1076,38 +1348,36 @@ private fun MaaNotPaidScreen(screen: MaaScreen.NotPaid, vm: MaaViewModel) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        MaaBrandRow {
             SpeakerIconButton(onClick = { vm.speak(spoken) })
         }
         Spacer(Modifier.height(8.dp))
         Surface(
             shape = CircleShape,
             color = RiskRedBg,
-            border = BorderStroke(1.dp, RiskRedBorder),
-            modifier = Modifier.size(104.dp),
+            border = BorderStroke(1.5.dp, RiskRedBorder),
+            modifier = Modifier.size(116.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Filled.Warning,
-                    contentDescription = null,
-                    tint = RiskRedText,
-                    modifier = Modifier.size(48.dp),
-                )
+                NotPaidCross(size = 64.dp, tint = RiskRedText)
             }
         }
         Text(
             text = stringResource(Res.string.maa_not_paid_title),
-            style = ParivaarType.MaaDisplayTitle,
+            style = brandStyle(ParivaarType.MaaDisplayTitle),
             color = RiskRedText,
             textAlign = TextAlign.Center,
         )
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyLarge,
-            color = TextPrimary,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(4.dp))
+        AppCard(radius = 22.dp, contentPadding = 18.dp) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyLarge,
+                color = TextPrimary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        Spacer(Modifier.height(2.dp))
         PrimaryButton(
             text = stringResource(Res.string.maa_not_paid_retry),
             onClick = { vm.closeNotPaid() },
@@ -1142,31 +1412,23 @@ private fun MaaShopsScreen(state: MaaUiState, vm: MaaViewModel) {
             .padding(top = 10.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            CircleIconSurface(onClick = { vm.goHome() }) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(Res.string.cd_back),
-                    tint = TextPrimary,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            Text(
-                text = stringResource(Res.string.shops_title),
-                style = ParivaarType.MaaDisplayTitle,
-                color = TextPrimary,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        MaaTopBar(
+            title = stringResource(Res.string.shops_title),
+            onBack = { vm.goHome() },
+        )
         ErrorBanner(state.loadErrorCode)
         if (state.shops.isEmpty()) {
-            AppCard(containerColor = SurfaceSubtle, borderColor = BorderSubtle) {
+            AppCard(radius = 22.dp, contentPadding = 24.dp) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    StorefrontGlyph(tint = TextSecondary, modifier = Modifier.size(40.dp))
+                    Surface(shape = CircleShape, color = SurfaceSubtle, modifier = Modifier.size(64.dp)) {
+                        Box(contentAlignment = Alignment.Center) {
+                            StorefrontGlyph(tint = TextSecondary, modifier = Modifier.size(30.dp))
+                        }
+                    }
                     Text(
                         text = stringResource(Res.string.shops_empty, state.adminName.orEmpty()),
                         style = MaterialTheme.typography.bodyLarge,
@@ -1177,39 +1439,67 @@ private fun MaaShopsScreen(state: MaaUiState, vm: MaaViewModel) {
             }
         } else {
             for (shop in state.shops) {
-                AppCard(onClick = { vm.onShopTap(shop) }) {
+                AppCard(
+                    onClick = { vm.onShopTap(shop) },
+                    radius = 20.dp,
+                    contentPadding = 14.dp,
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Surface(shape = CircleShape, color = BrandEmerald50, modifier = Modifier.size(48.dp)) {
+                        Surface(
+                            shape = CircleShape,
+                            color = BrandEmerald50,
+                            border = BorderStroke(1.dp, BrandEmerald100),
+                            modifier = Modifier.size(46.dp),
+                        ) {
                             Box(contentAlignment = Alignment.Center) {
-                                StorefrontGlyph(tint = BrandEmerald700, modifier = Modifier.size(24.dp))
+                                StorefrontGlyph(tint = BrandEmerald700, modifier = Modifier.size(22.dp))
                             }
                         }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
                             Text(
                                 text = shop.localLabel ?: shop.payeeName ?: shop.vpa.substringBefore('@'),
                                 style = MaterialTheme.typography.titleLarge,
                                 color = TextPrimary,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 text = shop.vpa,
-                                style = ParivaarType.VpaMono,
+                                style = brandStyle(ParivaarType.VpaMono),
                                 color = TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            Text(
+                                text = stringResource(Res.string.shops_tap_to_pay),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BrandEmerald700,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
                         }
-                        Text(
-                            text = stringResource(Res.string.shops_tap_to_pay),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = BrandEmerald700,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = SurfaceSubtle,
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    tint = TextTertiary,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1234,39 +1524,48 @@ private fun MaaPinGateScreen(screen: MaaScreen.PinGate, vm: MaaViewModel) {
             .padding(top = 10.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        ScreenTopBar(
+        MaaTopBar(
             title = stringResource(Res.string.maa_settings_title),
             onBack = { vm.closeSettings() },
         )
-        Surface(
-            shape = CircleShape,
-            color = SurfaceSubtle,
-            border = BorderStroke(1.dp, BorderSubtle),
-            modifier = Modifier.size(76.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Filled.Lock,
-                    contentDescription = null,
-                    tint = TextSecondary,
-                    modifier = Modifier.size(34.dp),
+        AppCard(radius = 24.dp, contentPadding = 20.dp) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = SurfaceSubtle,
+                    border = BorderStroke(1.dp, BorderSubtle),
+                    modifier = Modifier.size(76.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Filled.Lock,
+                            contentDescription = null,
+                            tint = TextSecondary,
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(Res.string.maa_settings_pin_prompt),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = TextSecondary,
+                    textAlign = TextAlign.Center,
+                )
+                ErrorBanner(screen.errorCode)
+                AppTextField(
+                    value = screen.pin,
+                    onValueChange = { vm.onPinChange(it) },
+                    label = stringResource(Res.string.field_admin_pin),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    visualTransformation = PasswordVisualTransformation(),
+                    enabled = !screen.submitting,
                 )
             }
         }
-        Text(
-            text = stringResource(Res.string.maa_settings_pin_prompt),
-            style = MaterialTheme.typography.bodyLarge,
-            color = TextSecondary,
-        )
-        ErrorBanner(screen.errorCode)
-        AppTextField(
-            value = screen.pin,
-            onValueChange = { vm.onPinChange(it) },
-            label = stringResource(Res.string.field_admin_pin),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            visualTransformation = PasswordVisualTransformation(),
-            enabled = !screen.submitting,
-        )
         if (screen.submitting) {
             LoadingView(message = stringResource(Res.string.please_wait))
         } else {
@@ -1293,12 +1592,12 @@ private fun MaaSettingsScreen(screen: MaaScreen.Settings, vm: MaaViewModel) {
             .padding(top = 10.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        ScreenTopBar(
+        MaaTopBar(
             title = stringResource(Res.string.maa_settings_title),
             onBack = { vm.closeSettings() },
         )
         ErrorBanner(screen.errorCode)
-        AppCard {
+        AppCard(radius = 24.dp, contentPadding = 20.dp) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = stringResource(Res.string.maa_settings_language),

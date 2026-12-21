@@ -25,6 +25,13 @@ val TextSecondary = Color(0xFF57534E)
 val TextTertiary = Color(0xFF78716C)
 val BorderSubtle = Color(0xFFE7E5E4)
 
+// Brand accents sampled from the ParivaarPay logo suite.
+val BrandNavy = Color(0xFF143252)
+val BrandNavyDeep = Color(0xFF0E2440)
+val BrandTeal = Color(0xFF1F9E8F)
+val BrandOrange = Color(0xFFF28A2E)
+val BrandCream = Color(0xFFFBF9F5)
+
 // Risk & status palette pairs (tint / border / text)
 val RiskGreenBg = Color(0xFFECFDF5)
 val RiskGreenBorder = Color(0xFF6EE7B7)

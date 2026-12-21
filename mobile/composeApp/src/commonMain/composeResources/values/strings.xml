@@ -1,5 +1,8 @@
 <resources>
     <string name="app_name">ParivaarPay</string>
+    <string name="splash_story_1">Scan any UPI QR to pay</string>
+    <string name="splash_story_2">Your family reviews every request</string>
+    <string name="splash_story_3">Pay only after their approval</string>
     <string name="loading">Loading…</string>
     <string name="retry">Try again</string>
     <string name="back">Back</string>
@@ -115,7 +118,7 @@
     <string name="maa_paid_title">Payment successful</string>
     <string name="maa_paid_to">paid to %1$s</string>
     <string name="maa_paid_by_for">%1$s for %2$s</string>
-    <string name="maa_paid_utr_label">UTR / reference</string>
+    <string name="maa_paid_utr_label">Ref (UTR)</string>
     <string name="maa_paid_time_label">Time</string>
     <string name="maa_paid_spoken">Money sent</string>
     <string name="maa_paid_done">Done</string>
@@ -160,7 +163,7 @@
     <string name="risk_points">%1$d points</string>
     <string name="reason_UNKNOWN_CALL">On a call with an unknown number</string>
     <string name="reason_WHATSAPP_UNKNOWN_CALL">On a WhatsApp call with an unknown number</string>
-    <string name="reason_UNKNOWN_CALL_LONG">Unknown call has lasted %1$d minutes</string>
+    <string name="reason_UNKNOWN_CALL_LONG">Unknown call for %1$d minutes</string>
     <string name="reason_INTERNATIONAL_CALL">International call from %1$s</string>
     <string name="reason_SCREEN_SHARE_APP">A screen-sharing app was used recently</string>
     <string name="reason_PERSON_NOT_SHOP">Paying a person, not a shop</string>
@@ -236,7 +239,7 @@
     <string name="error_invalid_recovery_code">Wrong recovery code.</string>
     <string name="error_recovery_invalid">Recovery request is not valid.</string>
     <string name="error_recovery_not_found">Recovery request not found.</string>
-    <string name="error_recovery_pending">A recovery is already pending.</string>
+    <string name="error_recovery_pending">A recovery is already in progress.</string>
     <string name="error_recovery_unavailable">Recovery is not available.</string>
     <string name="error_forbidden">This action is not allowed for this account.</string>
     <string name="error_device_not_found">This device is not registered. Please try again.</string>
@@ -250,7 +253,7 @@
     <string name="error_member_limit_reached">The family already has the maximum number of members.</string>
     <string name="error_invite_limit_reached">Too many invites. Try again later.</string>
     <string name="error_last_admin">The family needs an admin.</string>
-    <string name="error_transfer_pending">An admin transfer is already pending.</string>
+    <string name="error_transfer_pending">An admin transfer is already in progress.</string>
     <string name="error_target_not_eligible">That member cannot become admin.</string>
     <string name="error_no_pending_transfer">No admin transfer is pending.</string>
     <string name="error_already_cosigned">This request is already approved.</string>
@@ -298,4 +301,5 @@
     <string name="recovery_code_label">Recovery code</string>
     <string name="family_rules_title">Family rules</string>
     <string name="or_divider">or</string>
+    <string name="request_paid_by">Paid by %1$s</string>
 </resources>

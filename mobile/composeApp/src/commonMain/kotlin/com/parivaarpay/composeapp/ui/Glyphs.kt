@@ -186,6 +186,18 @@ fun PeopleGlyph(tint: Color = TextSecondary, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun RequestsGlyph(tint: Color = TextSecondary, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        glyph(tint) { s ->
+            roundRect(tint, s, 5f, 3.5f, 14f, 17f, 2.6f, filled = false)
+            line(tint, s, 8.6f, 8.4f, 15.4f, 8.4f, w = 1.7f)
+            line(tint, s, 8.6f, 12f, 15.4f, 12f, w = 1.7f)
+            line(tint, s, 8.6f, 15.6f, 12.8f, 15.6f, w = 1.7f)
+        }
+    }
+}
+
+@Composable
 fun MicGlyph(tint: Color = TextSecondary, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         glyph(tint) { s ->
