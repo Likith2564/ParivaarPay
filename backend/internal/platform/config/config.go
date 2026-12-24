@@ -21,6 +21,10 @@ type Config struct {
 	MetricsToken   string   // bearer token protecting /metrics on the main listener; empty disables it
 	MetricsAddr    string   // optional separate bind address for /metrics (BACKEND §10)
 	FCMCredentials []byte   // Google service account JSON for FCM HTTP v1; nil keeps the in-process stub
+	// Android App Links verification (/.well-known/assetlinks.json). Served only
+	// when at least one SHA-256 signing-certificate fingerprint is configured.
+	AndroidPackageName string
+	AndroidCertSHA256  []string
 }
 
 func Load() (Config, error) {
@@ -31,11 +35,20 @@ func Load() (Config, error) {
 		PublicBaseURL: strings.TrimRight(env("PUBLIC_BASE_URL", "http://localhost:8080"), "/"),
 		MetricsToken:  strings.TrimSpace(os.Getenv("METRICS_TOKEN")),
 		MetricsAddr:   strings.TrimSpace(os.Getenv("METRICS_ADDR")),
+
+		AndroidPackageName: env("ANDROID_PACKAGE_NAME", "com.parivaarpay.app"),
 	}
 	if raw := strings.TrimSpace(os.Getenv("TRUSTED_PROXIES")); raw != "" {
 		for _, part := range strings.Split(raw, ",") {
 			if p := strings.TrimSpace(part); p != "" {
 				c.TrustedProxies = append(c.TrustedProxies, p)
+			}
+		}
+	}
+	if raw := strings.TrimSpace(os.Getenv("ANDROID_CERT_SHA256")); raw != "" {
+		for _, part := range strings.Split(raw, ",") {
+			if fp := strings.TrimSpace(part); fp != "" {
+				c.AndroidCertSHA256 = append(c.AndroidCertSHA256, fp)
 			}
 		}
 	}

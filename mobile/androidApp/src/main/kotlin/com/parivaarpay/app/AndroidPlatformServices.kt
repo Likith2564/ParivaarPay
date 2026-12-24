@@ -42,6 +42,12 @@ class AndroidPlatformServices(
     @Volatile
     var host: MainActivity? = null
 
+    @Volatile
+    private var pendingInviteLink: String? = null
+
+    @Volatile
+    private var inviteLinkListener: ((String) -> Unit)? = null
+
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private var tts: TextToSpeech? = null
@@ -149,6 +155,20 @@ class AndroidPlatformServices(
         }
     }
 
+    override fun dialContact(name: String?, phoneNumber: String?) {
+        val number = phoneNumber?.trim().orEmpty()
+        if (number.isNotEmpty()) {
+            host?.startDialer(number)
+        } else {
+            dialByName(name)
+        }
+    }
+
+    /** Dial a raw number (e.g. the 1930 cyber helpline) directly. */
+    override fun dialNumber(number: String) {
+        host?.startDialer(number)
+    }
+
     override fun copyToClipboard(label: String, text: String) {
         val clipboard = app.getSystemService(ClipboardManager::class.java) ?: return
         clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
@@ -164,6 +184,29 @@ class AndroidPlatformServices(
             putExtra(Intent.EXTRA_TEXT, text)
         }
         runCatching { activity.startActivity(Intent.createChooser(send, null)) }
+    }
+
+    override fun openUrl(url: String) {
+        val target = host ?: app
+        runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            target.startActivity(intent)
+        }
+    }
+
+    override fun upiAppLabel(): String? {
+        val context = host ?: app
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay"))
+        return try {
+            val resolved = context.packageManager
+                .queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                .firstOrNull() ?: return null
+            resolved.loadLabel(context.packageManager).toString().takeIf { it.isNotBlank() }
+        } catch (e: Exception) {
+            null
+        }
     }
 
     override fun setSecureScreen(enabled: Boolean) {
@@ -203,6 +246,14 @@ class AndroidPlatformServices(
 
     override fun nowMillis(): Long = System.currentTimeMillis()
 
+    override fun isoMillis(isoTimestamp: String): Long? {
+        return try {
+            Instant.parse(isoTimestamp).toEpochMilli()
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     override fun todayLabel(): String {
         return try {
             val locale = when {
@@ -228,5 +279,21 @@ class AndroidPlatformServices(
             return
         }
         host?.requestNotificationPermission()
+    }
+
+    /** Called on the UI thread by MainActivity for a VIEW intent on /i/<token>. */
+    fun receiveInviteLink(link: String) {
+        val listener = inviteLinkListener
+        if (listener != null) {
+            listener(link)
+        } else {
+            pendingInviteLink = link
+        }
+    }
+
+    override fun consumeInviteLink(): String? = pendingInviteLink.also { pendingInviteLink = null }
+
+    override fun setInviteLinkListener(listener: ((String) -> Unit)?) {
+        inviteLinkListener = listener
     }
 }

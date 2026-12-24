@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.net.URI
 
 plugins {
     alias(libs.plugins.androidApplication)
@@ -7,8 +8,30 @@ plugins {
 }
 
 val apiBaseUrl: String = providers.gradleProperty("parivaarpay.apiBaseUrl")
+    .orElse(providers.environmentVariable("PARIVAARPAY_API_BASE_URL"))
     .orElse("http://10.0.2.2:8080")
     .get()
+val apiUri: URI? = runCatching { URI(apiBaseUrl) }.getOrNull()
+
+// Release signing is supplied at build time (CI secrets or local env), never
+// committed. When absent, assembleRelease produces an unsigned APK.
+val releaseKeystoreFile: String = providers.gradleProperty("parivaarpay.keystore.file")
+    .orElse(providers.environmentVariable("PARIVAARPAY_KEYSTORE_FILE"))
+    .orElse("")
+    .get()
+val releaseKeystorePassword: String = providers.gradleProperty("parivaarpay.keystore.password")
+    .orElse(providers.environmentVariable("PARIVAARPAY_KEYSTORE_PASSWORD"))
+    .orElse("")
+    .get()
+val releaseKeyAlias: String = providers.gradleProperty("parivaarpay.key.alias")
+    .orElse(providers.environmentVariable("PARIVAARPAY_KEY_ALIAS"))
+    .orElse("")
+    .get()
+val releaseKeyPassword: String = providers.gradleProperty("parivaarpay.key.password")
+    .orElse(providers.environmentVariable("PARIVAARPAY_KEY_PASSWORD"))
+    .orElse("")
+    .get()
+val hasReleaseKeystore: Boolean = releaseKeystoreFile.isNotBlank() && file(releaseKeystoreFile).exists()
 
 // Firebase/FCM is optional at build time: pass values via Gradle properties or
 // environment variables instead of committing google-services.json
@@ -43,6 +66,8 @@ android {
         targetSdk = 35
         versionCode = 3
         versionName = "0.3.0-m3"
+        manifestPlaceholders["apiScheme"] = apiUri?.scheme ?: "http"
+        manifestPlaceholders["apiHost"] = apiUri?.host ?: "10.0.2.2"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("String", "FCM_PROJECT_ID", kotlinString(fcmProjectId))
         buildConfigField("String", "FCM_APPLICATION_ID", kotlinString(fcmApplicationId))
@@ -60,9 +85,20 @@ android {
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = file(releaseKeystoreFile)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
 }
@@ -73,6 +109,7 @@ dependencies {
     implementation(project(":androidSafety"))
 
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))

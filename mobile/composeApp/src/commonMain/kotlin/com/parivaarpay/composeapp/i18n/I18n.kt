@@ -40,11 +40,16 @@ import org.jetbrains.compose.resources.stringResource
 fun validationText(key: String?): String? = when (key) {
     null -> null
     "validation_name_required" -> stringResource(Res.string.validation_name_required)
+    "validation_phone_invalid" -> stringResource(Res.string.validation_phone_invalid)
     "validation_family_required" -> stringResource(Res.string.validation_family_required)
     "validation_pin_format" -> stringResource(Res.string.validation_pin_format)
     "validation_pin_mismatch" -> stringResource(Res.string.validation_pin_mismatch)
-    "validation_invite_invalid" -> stringResource(Res.string.validation_invite_invalid)
+    "validation_invite_recovery_code" -> stringResource(Res.string.validation_invite_recovery_code)
     "validation_display_name_required" -> stringResource(Res.string.validation_display_name_required)
+    "rules_max_invalid" -> stringResource(Res.string.validation_rules_max_invalid)
+    "rules_cosign_invalid" -> stringResource(Res.string.validation_rules_cosign_invalid)
+    "rules_hint_too_long" -> stringResource(Res.string.validation_rules_hint_too_long)
+    "shop_invalid_vpa" -> stringResource(Res.string.validation_shop_invalid_vpa)
     "onboarding_server_invalid" -> stringResource(Res.string.onboarding_server_invalid)
     else -> stringResource(Res.string.error_generic)
 }
@@ -198,4 +203,36 @@ fun reasonText(code: String, params: JsonObject?): String = when (code) {
     RiskCodes.VERIFIED_INSTITUTION_CALL -> stringResource(Res.string.reason_VERIFIED_INSTITUTION_CALL)
     RiskCodes.SAVED_SHOP -> stringResource(Res.string.reason_SAVED_SHOP)
     else -> stringResource(Res.string.reason_unknown)
+}
+
+@Composable
+fun safetyKindText(kind: String): String = when (kind) {
+    "PAYMENT_APP_DURING_RISKY_CALL" -> stringResource(Res.string.safety_kind_PAYMENT_APP_DURING_RISKY_CALL)
+    "SCREEN_SHARE_DETECTED" -> stringResource(Res.string.safety_kind_SCREEN_SHARE_DETECTED)
+    "UNKNOWN_CALL_LONG" -> stringResource(Res.string.safety_kind_UNKNOWN_CALL_LONG)
+    else -> stringResource(Res.string.safety_kind_OTHER)
+}
+
+/** Extra context attached to a safety signal (call length or app label), if any. */
+@Composable
+fun safetyDetailText(context: JsonObject?): String? {
+    if (context == null) return null
+    val minutes = context.intParam("callMinutes")
+    if (minutes != null && minutes > 0) return stringResource(Res.string.safety_event_detail_call, minutes)
+    val app = context.strParam("app") ?: context.strParam("appLabel") ?: context.strParam("upiApp")
+    if (!app.isNullOrBlank()) return stringResource(Res.string.safety_event_detail_app, app)
+    return null
+}
+
+@Composable
+fun durationText(seconds: Long): String {
+    val safe = seconds.coerceAtLeast(0L)
+    val hours = (safe / 3600L).toInt()
+    val mins = ((safe % 3600L) / 60L).toInt()
+    val secs = (safe % 60L).toInt()
+    return if (hours > 0) {
+        stringResource(Res.string.duration_hm, hours, mins)
+    } else {
+        stringResource(Res.string.duration_ms, mins, secs)
+    }
 }

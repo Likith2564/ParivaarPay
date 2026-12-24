@@ -135,7 +135,7 @@ Rules:
 - `F-PAY-03` QR parser supports: (a) `upi://pay?...` URI QRs; (b) EMVCo/BharatQR TLV QRs carrying UPI merchant info **[VERIFY tag layout against real QRs]**. Non-UPI QRs show "This is not a payment QR" (spoken).
 - `F-PAY-04` After scan, show payee name large, then ask amount: big numeric keypad + optional voice entry ("Say the amount"). Amount is shown back in large digits with Indian grouping (₹1,00,000) and read aloud for confirmation.
 - `F-PAY-05` If the QR is dynamic and contains `am`, use it and do not allow editing (respect `mam` if present).
-- `F-PAY-06` On confirm, the app captures a **context snapshot** (§11.2) and sends the request. Screen changes to "Waiting for Rahul/Priya…" with a spoken message and a **Call** button.
+- `F-PAY-06` On confirm, the app captures a **context snapshot** (§11.2) and sends the request. Screen changes to "Waiting for Rahul/Priya." with a spoken message and a **Call** button. Calls open the system dialer pre-filled with an optional family member phone number; the user places the call. If no number is saved, the existing on-device contact-name lookup/fallback remains.
 - `F-PAY-07` Requests expire after 10 minutes if not acted on; parent hears "No one approved. Please try again or pay cash."
 - `F-PAY-08` Parent can cancel a pending request.
 - `F-PAY-09` Amount limits: min ₹1, max configurable by admin (default ₹10,000 per request).
@@ -760,7 +760,7 @@ Family membership/roles (who can approve), payment request integrity (payee/amou
 
 ### 12.3 Privacy principles
 - Data minimization: no contact lists, call logs, or notification contents leave the device.
-- The parent's phone number is not collected at all in this phase.
+- The parent's phone number is not required for setup or account identity. An optional family contact number may be saved by that member or the admin solely to pre-fill the system dialer for family calls; it is visible only to authenticated members of that same family. No automatic calling, `CALL_PHONE` permission, contact upload, or call-log upload.
 - Explain every permission in plain language, in the parent's language.
 - Pilot participants give written consent; they can delete their family (hard delete) anytime.
 

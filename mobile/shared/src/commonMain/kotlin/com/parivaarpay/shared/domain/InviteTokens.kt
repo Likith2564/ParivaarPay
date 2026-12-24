@@ -12,11 +12,12 @@ object InviteTokens {
         if (s.isEmpty()) return null
         val marker = "/i/"
         val idx = s.indexOf(marker, ignoreCase = true)
-        if (idx >= 0) {
-            val rest = s.substring(idx + marker.length)
-            val token = rest.substringBefore('?').substringBefore('#').trim()
-            return token.takeIf { RAW_RE.matches(it) }
+        val candidate = if (idx >= 0) {
+            s.substring(idx + marker.length).substringBefore('?').substringBefore('#').trim()
+        } else {
+            s
         }
-        return s.takeIf { RAW_RE.matches(it) }
+        val compact = candidate.replace("-", "").replace(" ", "")
+        return compact.takeIf { RAW_RE.matches(it) }
     }
 }

@@ -15,8 +15,8 @@ actual fun ApplyStatusBarAppearance(darkChrome: Boolean) {
     SideEffect {
         val activity = view.context.findActivity() ?: return@SideEffect
         val window = activity.window
-        window.statusBarColor = if (darkChrome) 0xFF0E2440.toInt() else 0xFFF8F7F4.toInt()
-        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkChrome
+        window.statusBarColor = 0xFFF8F7F4.toInt()
+        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = true
     }
 }
 

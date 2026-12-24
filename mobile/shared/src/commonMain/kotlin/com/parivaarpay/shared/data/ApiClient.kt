@@ -33,6 +33,12 @@ class ApiClient(
             isLenient = false
             encodeDefaults = true
         }
+
+        private val explicitNullsJson: Json = Json {
+            ignoreUnknownKeys = true
+            explicitNulls = true
+            encodeDefaults = true
+        }
     }
 
     private data class RawResponse(val status: Int, val body: String)
@@ -76,7 +82,13 @@ class ApiClient(
         }
 
     suspend fun updateRules(req: UpdateRulesRequest): Rules =
-        authorized(HttpMethod.Patch, "/v1/families/me/rules", json.encodeToString(req)) { body ->
+        // explicitNulls=true so clearing the optional co-sign threshold sends
+        // `"cosignThresholdPaise": null` instead of omitting it (PATCH semantics).
+        authorized(
+            HttpMethod.Patch,
+            "/v1/families/me/rules",
+            explicitNullsJson.encodeToString(req),
+        ) { body ->
             json.decodeFromString<Rules>(body)
         }
 
@@ -121,6 +133,68 @@ class ApiClient(
             json.decodeFromString<ShopList>(body).shops
         }
     }
+
+    suspend fun createShop(req: CreateShopRequest): Shop =
+        authorized(HttpMethod.Post, "/v1/shops", json.encodeToString(req)) { body ->
+            json.decodeFromString<Shop>(body)
+        }
+
+    suspend fun updateShop(id: String, req: UpdateShopRequest): Shop =
+        authorized(HttpMethod.Patch, "/v1/shops/$id", json.encodeToString(req)) { body ->
+            json.decodeFromString<Shop>(body)
+        }
+
+    suspend fun deleteShop(id: String) {
+        authorized(HttpMethod.Delete, "/v1/shops/$id", "") { }
+    }
+
+    suspend fun removeMember(id: String) {
+        authorized(HttpMethod.Delete, "/v1/members/$id", "") { }
+    }
+
+    suspend fun listSafetyEvents(limit: Int? = null, cursor: String? = null): SafetyEventList {
+        val query = buildList {
+            if (limit != null) add("limit" to limit.toString())
+            if (!cursor.isNullOrBlank()) add("cursor" to cursor)
+        }
+        return authorized(HttpMethod.Get, "/v1/safety-events", query = query) { body ->
+            json.decodeFromString<SafetyEventList>(body)
+        }
+    }
+
+    suspend fun ackSafetyEvent(id: String): SafetyEvent =
+        authorized(HttpMethod.Patch, "/v1/safety-events/$id/ack", "") { body ->
+            json.decodeFromString<SafetyEvent>(body)
+        }
+
+    suspend fun createSafetyEvent(req: CreateSafetyEventRequest, idempotencyKey: String = randomUuid()): SafetyEvent =
+        authorized(
+            HttpMethod.Post,
+            "/v1/safety-events",
+            json.encodeToString(req),
+            idempotencyKey = idempotencyKey,
+        ) { body -> json.decodeFromString<SafetyEvent>(body) }
+
+    suspend fun listFraudReports(limit: Int? = null, cursor: String? = null): FraudReportList {
+        val query = buildList {
+            if (limit != null) add("limit" to limit.toString())
+            if (!cursor.isNullOrBlank()) add("cursor" to cursor)
+        }
+        return authorized(HttpMethod.Get, "/v1/fraud-reports", query = query) { body ->
+            json.decodeFromString<FraudReportList>(body)
+        }
+    }
+
+    suspend fun createFraudReport(
+        req: CreateFraudReportRequest,
+        idempotencyKey: String = randomUuid(),
+    ): FraudReport =
+        authorized(
+            HttpMethod.Post,
+            "/v1/fraud-reports",
+            json.encodeToString(req),
+            idempotencyKey = idempotencyKey,
+        ) { body -> json.decodeFromString<FraudReport>(body) }
 
     // ---------------------------------------------------------------------
     // Payment requests (D-7, D-9)

@@ -36,6 +36,10 @@ type Deps struct {
 	Outbox         *outbox.Dispatcher
 	Metrics        *metrics.Registry // optional; a fresh registry is created when nil
 	MetricsToken   string            // when non-empty, GET /metrics is registered on the main router
+
+	// Android App Links verification + invite landing page.
+	AndroidPackageName string
+	AndroidCertSHA256  []string
 }
 
 type Server struct {
@@ -54,6 +58,9 @@ type Server struct {
 	metrics *metrics.Registry
 	trusted []*net.IPNet
 	baseURL string
+
+	androidPackage string
+	androidCerts   []string
 }
 
 const (
@@ -144,6 +151,12 @@ func NewRouter(d Deps) http.Handler {
 		lim:     lim,
 		metrics: reg,
 		baseURL: d.BaseURL,
+
+		androidPackage: d.AndroidPackageName,
+		androidCerts:   d.AndroidCertSHA256,
+	}
+	if s.androidPackage == "" {
+		s.androidPackage = "com.parivaarpay.app"
 	}
 	for _, c := range d.TrustedProxies {
 		if _, n, err := net.ParseCIDR(c); err == nil {
@@ -175,6 +188,11 @@ func NewRouter(d Deps) http.Handler {
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
 	})
+
+	// Public invite links: Android App Links verification + a tiny landing page
+	// so `PUBLIC_BASE_URL/i/<token>` opens the app on phones.
+	r.Get("/.well-known/assetlinks.json", s.handleAssetLinks)
+	r.Get("/i/{token}", s.handleInviteLanding)
 
 	r.Route("/v1", func(r chi.Router) {
 		// Bootstrap endpoints: unauthenticated but strictly rate limited (D-1, D-6).

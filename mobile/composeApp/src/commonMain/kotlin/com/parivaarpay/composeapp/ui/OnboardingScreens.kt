@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -95,12 +96,11 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 private fun HeroBand(title: String, subtitle: String?, compact: Boolean = false) {
-    val gradient = Brush.linearGradient(listOf(Color(0xFF1A4468), BrandNavyDeep))
     if (compact) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(gradient)
+                .background(SurfaceCanvas)
                 .padding(horizontal = 20.dp)
                 .padding(top = 14.dp, bottom = 18.dp),
         ) {
@@ -114,14 +114,14 @@ private fun HeroBand(title: String, subtitle: String?, compact: Boolean = false)
                     Text(
                         text = title,
                         style = MaterialTheme.typography.headlineMedium,
-                        color = Color.White,
+                        color = TextPrimary,
                         fontWeight = FontWeight.Bold,
                     )
                     if (!subtitle.isNullOrBlank()) {
                         Text(
                             text = subtitle,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.78f),
+                            color = TextSecondary,
                         )
                     }
                 }
@@ -131,9 +131,9 @@ private fun HeroBand(title: String, subtitle: String?, compact: Boolean = false)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(gradient)
+                .background(SurfaceCanvas)
                 .padding(horizontal = 24.dp)
-                .padding(top = 26.dp, bottom = 30.dp),
+                .padding(top = 20.dp, bottom = 24.dp),
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -147,14 +147,14 @@ private fun HeroBand(title: String, subtitle: String?, compact: Boolean = false)
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = (-0.3).sp,
                     ),
-                    color = Color.White,
+                    color = TextPrimary,
                     textAlign = TextAlign.Center,
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = Color.White.copy(alpha = 0.78f),
+                        color = TextSecondary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
@@ -198,7 +198,7 @@ fun OnboardingScreen(state: AppState.Onboarding, vm: AppViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BrandNavyDeep)
+            .background(SurfaceCanvas)
             .statusBarsPadding(),
     ) {
         HeroBand(
@@ -209,13 +209,12 @@ fun OnboardingScreen(state: AppState.Onboarding, vm: AppViewModel) {
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .background(SurfaceCanvas)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
-                .padding(top = 22.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(top = 18.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             LanguageToggle(
                 selected = state.language,
@@ -332,21 +331,21 @@ private fun RoleCard(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp),
-        shape = RoundedCornerShape(22.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
+        shape = RoundedCornerShape(CardRadius),
         color = container,
         border = BorderStroke(1.dp, border),
         shadowElevation = 0.dp,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = tileColor,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(44.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) { icon() }
             }
@@ -442,7 +441,7 @@ fun AdminSetupScreen(state: AppState.AdminSetup, vm: AppViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BrandNavyDeep)
+            .background(SurfaceCanvas)
             .statusBarsPadding(),
     ) {
         HeroBand(
@@ -454,7 +453,7 @@ fun AdminSetupScreen(state: AppState.AdminSetup, vm: AppViewModel) {
             ErrorBanner(state.errorCode)
             ErrorBanner(validationText(state.validationKey))
 
-            AppCard(radius = 22.dp, contentPadding = 18.dp) {
+            AppCard(radius = CardRadius, contentPadding = 18.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     AppTextField(
                         value = adminName,
@@ -512,7 +511,7 @@ fun RecoveryScreen(state: AppState.Recovery, vm: AppViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BrandNavyDeep)
+            .background(SurfaceCanvas)
             .statusBarsPadding(),
     ) {
         HeroBand(
@@ -591,18 +590,21 @@ fun RecoveryScreen(state: AppState.Recovery, vm: AppViewModel) {
 @Composable
 fun JoinScreen(state: AppState.Join, vm: AppViewModel) {
     ApplyStatusBarAppearance(darkChrome = true)
+    var inviteInput by remember(state.inviteInput) { mutableStateOf(state.inviteInput) }
     var displayName by remember { mutableStateOf("") }
-    val protectedJoin = state.targetRole == Roles.PROTECTED
+    val titleRes = when (state.targetRole) {
+        Roles.PROTECTED -> Res.string.join_title_protected
+        Roles.APPROVER -> Res.string.join_title_approver
+        else -> Res.string.join_title
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BrandNavyDeep)
+            .background(SurfaceCanvas)
             .statusBarsPadding(),
     ) {
         HeroBand(
-            title = stringResource(
-                if (protectedJoin) Res.string.join_title_protected else Res.string.join_title_approver,
-            ),
+            title = stringResource(titleRes),
             subtitle = stringResource(Res.string.join_instructions),
             compact = true,
         )
@@ -610,7 +612,7 @@ fun JoinScreen(state: AppState.Join, vm: AppViewModel) {
             ErrorBanner(state.errorCode)
             ErrorBanner(validationText(state.validationKey))
 
-            AppCard(radius = 22.dp, contentPadding = 18.dp) {
+            AppCard(radius = CardRadius, contentPadding = 18.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SecondaryButton(
                         text = stringResource(Res.string.btn_scan_invite),
@@ -619,10 +621,17 @@ fun JoinScreen(state: AppState.Join, vm: AppViewModel) {
                         leading = { QrGlyph(tint = TextPrimary, modifier = Modifier.size(22.dp)) },
                     )
                     AppTextField(
-                        value = state.inviteInput,
-                        onValueChange = { vm.onInviteInputChange(it) },
+                        value = inviteInput,
+                        onValueChange = {
+                            inviteInput = it
+                            vm.onInviteInputChange(it)
+                        },
                         label = stringResource(Res.string.field_invite_link),
-                        singleLine = false,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            imeAction = ImeAction.Next,
+                            keyboardType = KeyboardType.Uri,
+                        ),
                     )
                     AppTextField(
                         value = displayName,
@@ -727,7 +736,7 @@ fun PendingScreen(state: AppState.Pending, vm: AppViewModel) {
             foreground = BrandEmerald700,
             borderColor = BrandEmerald100,
         )
-        AppCard(radius = 22.dp, contentPadding = 18.dp) {
+        AppCard(radius = CardRadius, contentPadding = 18.dp) {
             Text(
                 text = stringResource(Res.string.pending_message),
                 style = MaterialTheme.typography.bodyMedium,
@@ -766,7 +775,7 @@ fun BlockedScreen() {
             }
         }
         ScreenTitle(stringResource(Res.string.blocked_title))
-        AppCard(radius = 22.dp, contentPadding = 18.dp) {
+        AppCard(radius = CardRadius, contentPadding = 18.dp) {
             Text(
                 text = stringResource(Res.string.error_device_revoked),
                 style = MaterialTheme.typography.bodyLarge,

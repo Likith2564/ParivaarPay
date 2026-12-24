@@ -21,8 +21,8 @@
     <application
         android:name=".ParivaarPayApp"
         android:allowBackup="false"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:icon="@drawable/ic_launcher_full"
+        android:roundIcon="@drawable/ic_launcher_full"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.ParivaarPay">
@@ -35,6 +35,16 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Invite links: <API_BASE_URL host>/i/<token> opens the join screen. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="${apiScheme}"
+                    android:host="${apiHost}"
+                    android:pathPrefix="/i/" />
             </intent-filter>
         </activity>
 

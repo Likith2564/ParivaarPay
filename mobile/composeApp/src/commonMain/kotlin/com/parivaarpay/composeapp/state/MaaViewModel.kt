@@ -59,6 +59,7 @@ sealed interface MaaScreen {
         val errorCode: String? = null,
         val queued: Boolean = false,
     ) : MaaScreen
+    data class SafetyWarning(val reasonKey: String = "call") : MaaScreen
     data object Paid : MaaScreen
     data class NotPaid(val status: String) : MaaScreen
     data object Shops : MaaScreen
@@ -100,6 +101,26 @@ class MaaViewModel(
     private var outboxStarted = false
     private val outboxMutex = Mutex()
     private var earlyOutboxResult: OutboxResult? = null
+    private var warningDismissedFor: String? = null
+
+    /** PRODUCT §4.5: full-screen warning when a payment is attempted during a risky call or screen share. */
+    private fun warningReason(request: PaymentRequest?): String? {
+        if (request == null || request.status != RequestStatuses.PENDING) return null
+        if (request.riskLevel != RiskLevels.RED) return null
+        val codes = request.riskReasons.map { it.code }.toSet()
+        return when {
+            codes.any { it == "UNKNOWN_CALL" || it == "WHATSAPP_UNKNOWN_CALL" || it == "UNKNOWN_CALL_LONG" } -> "call"
+            codes.any { it == "SCREEN_SHARE_APP" } -> "screen"
+            else -> null
+        }
+    }
+
+    private fun destinationAfterCreate(request: PaymentRequest): MaaScreen {
+        screenForStatus(request.status, hasActive = true)?.let { return it }
+        val warn = warningReason(request)
+        if (warn != null && warningDismissedFor != request.id) return MaaScreen.SafetyWarning(warn)
+        return MaaScreen.Waiting()
+    }
 
     fun start() {
         startRealtime()
@@ -123,8 +144,7 @@ class MaaViewModel(
                     val earlyCreated = early as? OutboxResult.Created
                     val earlyFailed = early as? OutboxResult.Failed
                     val targetScreen = when {
-                        earlyCreated != null ->
-                            screenForStatus(earlyCreated.request.status, hasActive = true) ?: MaaScreen.Waiting()
+                        earlyCreated != null -> destinationAfterCreate(earlyCreated.request)
                         pendingOp != null -> MaaScreen.Waiting(queued = true)
                         earlyFailed != null -> MaaScreen.Waiting(errorCode = earlyFailed.errorCode)
                         else -> MaaScreen.Home()
@@ -181,6 +201,7 @@ class MaaViewModel(
         val status = event.stringData("status") ?: return
         val version = event.intData("version") ?: event.version
         if (version <= active.version) return
+        val previousStatus = active.status
         val holder = event.stringData("lockHolderId")
         val updated = active.copy(
             status = status,
@@ -190,8 +211,6 @@ class MaaViewModel(
                 holder != null && active.lockHolderId == holder
             },
         )
-        // Render Paid/Not-paid and lock holder immediately from the WS frame,
-        // then refresh full details (decidedBy, UTR, updatedAt) from REST.
         applyActiveUpdate(updated)
         fetchActive(active.id)
     }
@@ -229,7 +248,7 @@ class MaaViewModel(
             if (result is OutboxResult.Created && state.screen is MaaScreen.Home) {
                 _state.value = state.copy(
                     activeRequest = result.request,
-                    screen = screenForStatus(result.request.status, hasActive = true) ?: MaaScreen.Waiting(),
+                    screen = destinationAfterCreate(result.request),
                 )
             }
             return
@@ -240,7 +259,7 @@ class MaaViewModel(
                 _state.value = state.copy(
                     queuedOperationId = null,
                     activeRequest = result.request,
-                    screen = screenForStatus(result.request.status, hasActive = true) ?: MaaScreen.Waiting(),
+                    screen = destinationAfterCreate(result.request),
                 )
             }
             is OutboxResult.Failed -> {
@@ -284,11 +303,13 @@ class MaaViewModel(
 
     fun goHome() {
         _state.value = _state.value.copy(screen = MaaScreen.Home(), activeRequest = null, queuedOperationId = null)
+        warningDismissedFor = null
         refreshHome()
     }
 
     fun callAdmin() {
-        container.platform.dialByName(_state.value.adminName)
+        val admin = FamilyLookup.admin(_state.value.family)
+        container.platform.dialContact(_state.value.adminName, admin?.phone)
     }
 
     // ---------------------------------------------------------------------
@@ -437,7 +458,7 @@ class MaaViewModel(
                         _state.value = _state.value.copy(
                             activeRequest = created,
                             queuedOperationId = null,
-                            screen = screenForStatus(created.status, hasActive = true) ?: MaaScreen.Waiting(),
+                            screen = destinationAfterCreate(created),
                         )
                     }
                     is CreateOutcome.Queued -> {
@@ -486,7 +507,7 @@ class MaaViewModel(
         val active = _state.value.activeRequest ?: return
         if (refreshingActive) return
         val screen = _state.value.screen
-        if (screen !is MaaScreen.Waiting || screen.queued) return
+        if ((screen !is MaaScreen.Waiting && screen !is MaaScreen.SafetyWarning) || screen is MaaScreen.Waiting && screen.queued) return
         refreshingActive = true
         scope.launch {
             try {
@@ -511,15 +532,32 @@ class MaaViewModel(
         // A late poll response from before a WS transition must never regress.
         if (updated.version < active.version) return
         val target = screenForStatus(updated.status, hasActive = true)
+        val warn = warningReason(updated)?.takeIf { warningDismissedFor != updated.id }
         _state.value = current.copy(
             activeRequest = updated,
             queuedOperationId = if (target != null) null else current.queuedOperationId,
             screen = when {
                 target != null -> target
-                current.screen is MaaScreen.Waiting -> MaaScreen.Waiting(errorCode = null)
+                current.screen is MaaScreen.Waiting || current.screen is MaaScreen.SafetyWarning -> {
+                    if (warn != null) MaaScreen.SafetyWarning(warn) else MaaScreen.Waiting(errorCode = null)
+                }
                 else -> current.screen
             },
         )
+    }
+
+    /** PRODUCT §4.5: "I am safe" — continue to the waiting screen for this request. */
+    fun dismissSafetyWarning() {
+        val state = _state.value
+        if (state.screen !is MaaScreen.SafetyWarning) return
+        warningDismissedFor = state.activeRequest?.id
+        _state.value = state.copy(screen = MaaScreen.Waiting())
+    }
+
+    /** PRODUCT §4.5: "Hang up and call <admin>" — open the dialer, then wait. */
+    fun callAdminFromWarning() {
+        callAdmin()
+        dismissSafetyWarning()
     }
 
     fun cancelActiveRequest() {
@@ -657,9 +695,34 @@ class MaaViewModel(
 
     fun currentLanguage(): String = container.session.locale ?: "en"
 
+    fun todayLabel(): String = container.platform.todayLabel()
+
     fun formatTime(isoTimestamp: String): String = container.platform.formatTime(isoTimestamp)
 
-    fun todayLabel(): String = container.platform.todayLabel()
+    fun copyPaidReceipt(request: PaymentRequest) {
+        val approver = memberName(request.decidedBy)
+        val text = paidReceiptText(request, approver)
+        container.platform.copyToClipboard("ParivaarPay", text)
+    }
+
+    fun sharePaidReceipt(request: PaymentRequest) {
+        val approver = memberName(request.decidedBy)
+        val text = paidReceiptText(request, approver)
+        container.platform.shareText(text)
+    }
+
+    private fun paidReceiptText(request: PaymentRequest, paidBy: String): String {
+        val payee = request.payeeName?.takeIf { it.isNotBlank() } ?: request.payeeVpa
+        val amount = Money.formatIndian(request.amountPaise, includeSymbol = false)
+        val utr = request.upiTxnRef?.takeIf { it.isNotBlank() } ?: "-"
+        val time = container.platform.formatTime(request.updatedAt)
+        return when (container.session.locale?.substringBefore('-')?.lowercase()) {
+            "hi" -> "भुगतान हो गया। ₹$amount $payee को भुगतान किया गया। $paidBy ने भुगतान किया। संदर्भ (UTR): $utr। समय: $time।"
+            "kn" -> "ಪಾವತಿ ಪೂರ್ಣಗೊಂಡಿದೆ. ₹$amount ಅನ್ನು $payee ಅವರಿಗೆ ಪಾವತಿಸಲಾಗಿದೆ. $paidBy ಪಾವತಿಸಿದ್ದಾರೆ. ಉಲ್ಲೇಖ (UTR): $utr. ಸಮಯ: $time."
+            else -> "Payment done. ₹$amount paid to $payee. Paid by $paidBy. Ref (UTR): $utr. Time: $time."
+        }
+    }
+
 
     fun memberName(id: String?): String {
         if (id == null) return ""

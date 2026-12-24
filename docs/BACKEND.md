@@ -86,7 +86,8 @@ Stack: Go 1.22+, chi, pgx v5, sqlc, golang-migrate, coder/websocket, golang-jwt 
 - `POST /v1/families/me/admin-transfer {toMemberId}` admin → target must be ACTIVE APPROVER. Create `admin_transfers(id, family_id, from_member_id, to_member_id, status PENDING|APPLIED|CANCELLED, apply_at now()+24h, ...)`; one pending at a time (`409 TRANSFER_PENDING`); cancel `POST /v1/families/me/admin-transfer/cancel` admin; audit requested/cancelled; notify all via push/ws. At `apply_at` job (or lazily on read + job): swap roles transactionally (old → APPROVER, target → ADMIN, `token_version++` both, `family_version++`), partial unique admin index requires order: demote old first then promote target in same tx, audit `ADMIN_TRANSFER_APPLIED`, notify.
 
 ### D-17 Member profile/language & shops
-- `PATCH /v1/members/{id}` admin may change `displayName`, `locale` for any member in family; member may change own displayName/locale; bump `family_version`, audit `ROLE_CHANGED`? no — add audit event `MEMBER_UPDATED`; notify push.
+- `PATCH /v1/members/{id}` admin may change `displayName`, `locale`, and optional `phone` for any member in family; member may change own displayName/locale/phone; bump `family_version`, audit `MEMBER_UPDATED`, notify push.
+- `phone` is optional, validated as 7-15 digits (optional leading `+`), returned only within that authenticated family, and used only to prefill the platform system dialer; empty string clears it. No call is placed automatically and the app does not request `CALL_PHONE` or upload contacts/call logs.
 - Shops v1: admin-only writes (`POST/PATCH/DELETE /v1/shops`), members read. `photo_url` removed for v1 — photos are local-only on device. `POST /v1/shops {forMemberId, vpa, payeeName?, localLabel?, isMerchant?}` validate VPA regex same as QR; unique `(for_member_id, vpa)` → `409 SHOP_EXISTS`.
 
 ---

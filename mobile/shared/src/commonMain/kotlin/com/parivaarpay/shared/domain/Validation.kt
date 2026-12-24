@@ -29,4 +29,11 @@ object Validation {
         val s = raw.trim()
         return if (s.length <= 200) s.takeIf { it.isNotEmpty() } else null
     }
+
+    /** Accepts common human formatting, stores an international dial string or empty to clear. */
+    fun normalizePhoneNumber(raw: String): String? {
+        val s = raw.trim().replace(Regex("[\\s().-]"), "")
+        if (s.isEmpty()) return ""
+        return s.takeIf { Regex("^\\+?[0-9]{7,15}$").matches(it) }
+    }
 }

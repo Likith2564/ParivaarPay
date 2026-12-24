@@ -2,6 +2,7 @@ package com.parivaarpay.shared.data
 
 import com.parivaarpay.shared.domain.MemberStatuses
 import com.parivaarpay.shared.domain.Roles
+import kotlinx.serialization.json.JsonObject
 
 class AuthRepository(
     private val api: ApiClient,
@@ -83,12 +84,36 @@ class FamilyRepository(
 
     suspend fun confirmMember(id: String): Member = api.confirmMember(id)
 
-    suspend fun updateMember(id: String, displayName: String? = null, locale: String? = null): Member =
-        api.updateMember(id, UpdateMemberRequest(displayName = displayName, locale = locale))
+    suspend fun updateMember(id: String, displayName: String? = null, locale: String? = null, phone: String? = null): Member =
+        api.updateMember(id, UpdateMemberRequest(displayName = displayName, locale = locale, phone = phone))
 
     suspend fun verifyAdminPin(memberId: String, pin: String): UnlockResult = api.verifyAdminPin(memberId, pin)
 
+    suspend fun updateRules(req: UpdateRulesRequest): Rules = api.updateRules(req)
+
     suspend fun listShops(forMemberId: String? = null): List<Shop> = api.listShops(forMemberId)
+
+    suspend fun createShop(req: CreateShopRequest): Shop = api.createShop(req)
+
+    suspend fun updateShop(id: String, req: UpdateShopRequest): Shop = api.updateShop(id, req)
+
+    suspend fun deleteShop(id: String) = api.deleteShop(id)
+
+    suspend fun removeMember(id: String) = api.removeMember(id)
+
+    suspend fun listSafetyEvents(limit: Int? = null, cursor: String? = null): SafetyEventList =
+        api.listSafetyEvents(limit, cursor)
+
+    suspend fun ackSafetyEvent(id: String): SafetyEvent = api.ackSafetyEvent(id)
+
+    suspend fun createSafetyEvent(kind: String, context: JsonObject = JsonObject(emptyMap())): SafetyEvent =
+        api.createSafetyEvent(CreateSafetyEventRequest(kind, context))
+
+    suspend fun listFraudReports(limit: Int? = null, cursor: String? = null): FraudReportList =
+        api.listFraudReports(limit, cursor)
+
+    suspend fun createFraudReport(requestId: String?, details: JsonObject) =
+        api.createFraudReport(CreateFraudReportRequest(requestId, details))
 }
 
 class RequestRepository(private val api: ApiClient) {

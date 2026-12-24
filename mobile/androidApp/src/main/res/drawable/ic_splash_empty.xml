@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <!-- Empty emerald tile 112dp, centred in the 288dp splash canvas. -->
+    <path
+        android:fillColor="#047857"
+        android:pathData="M116,88 H172 A28,28 0 0 1 200,116 V172 A28,28 0 0 1 172,200 H116 A28,28 0 0 1 88,172 V116 A28,28 0 0 1 116,88 Z" />
+</vector>

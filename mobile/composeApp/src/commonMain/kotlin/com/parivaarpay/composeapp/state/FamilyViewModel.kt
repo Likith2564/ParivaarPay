@@ -2,13 +2,20 @@ package com.parivaarpay.composeapp.state
 
 import com.parivaarpay.shared.data.ApiException
 import com.parivaarpay.shared.data.AppContainer
+import com.parivaarpay.shared.data.CreateShopRequest
 import com.parivaarpay.shared.data.FamilyLookup
 import com.parivaarpay.shared.data.FamilyView
 import com.parivaarpay.shared.data.InviteResult
 import com.parivaarpay.shared.data.Member
 import com.parivaarpay.shared.data.PaymentRequest
 import com.parivaarpay.shared.data.RealtimeEvent
+import com.parivaarpay.shared.data.SafetyEvent
+import com.parivaarpay.shared.data.Shop
+import com.parivaarpay.shared.data.UpdateRulesRequest
+import com.parivaarpay.shared.data.UpdateShopRequest
 import com.parivaarpay.shared.data.UpiLaunchResult
+import com.parivaarpay.shared.domain.MemberStatuses
+import com.parivaarpay.shared.domain.Money
 import com.parivaarpay.shared.domain.RequestGuards
 import com.parivaarpay.shared.domain.RequestStatuses
 import com.parivaarpay.shared.domain.RiskLevels
@@ -24,8 +31,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 
-enum class FamilyTab { REQUESTS, FAMILY }
+enum class FamilyTab { REQUESTS, FAMILY, SHOPS, SAFETY }
 
 data class FamilyUiState(
     val loading: Boolean = true,
@@ -47,6 +56,55 @@ data class FamilyUiState(
     val redGateCallTapped: Boolean = false,
     val redGateStartedAtMillis: Long = 0L,
     val nowMillis: Long = 0L,
+
+    // Shops (F-SHOP, D-17)
+    val shops: List<Shop> = emptyList(),
+    val shopsLoading: Boolean = false,
+    val shopsLoaded: Boolean = false,
+    val shopsErrorCode: String? = null,
+    val shopDialogOpen: Boolean = false,
+    val editingShop: Shop? = null,
+    val shopForMemberId: String? = null,
+    val shopBusy: Boolean = false,
+    val shopErrorCode: String? = null,
+    val shopValidationKey: String? = null,
+    val shopDeleteTarget: Shop? = null,
+
+    // Rules editor (F-APR-07, F-SAFE-06)
+    val rulesOpen: Boolean = false,
+    val rulesBusy: Boolean = false,
+    val rulesErrorCode: String? = null,
+    val rulesValidationKey: String? = null,
+    val rulesSaved: Boolean = false,
+
+    // Member management (F-FAM-06)
+    val renameTarget: Member? = null,
+    val removeTarget: Member? = null,
+    val memberBusy: Boolean = false,
+    val memberErrorCode: String? = null,
+    val memberValidationKey: String? = null,
+
+    // Safety alerts (F-SAFE)
+    val safetyEvents: List<SafetyEvent> = emptyList(),
+    val safetyLoading: Boolean = false,
+    val safetyLoaded: Boolean = false,
+    val safetyErrorCode: String? = null,
+    val safetyAckBusyId: String? = null,
+
+    // Fraud report (F-FRAUD)
+    val fraudOpen: Boolean = false,
+    val fraudRequest: PaymentRequest? = null,
+    val fraudEvent: SafetyEvent? = null,
+    val fraudBusy: Boolean = false,
+    val fraudErrorCode: String? = null,
+    val fraudSubmitted: Boolean = false,
+
+    // Settings
+    val settingsOpen: Boolean = false,
+    val settingsBusy: Boolean = false,
+    val settingsErrorCode: String? = null,
+    val settingsSavedLanguage: String? = null,
+    val notificationsEnabled: Boolean = true,
 )
 
 /**
@@ -59,7 +117,9 @@ class FamilyViewModel(
     private val memberId: String,
     private val scope: CoroutineScope,
 ) {
-    private val _state = MutableStateFlow(FamilyUiState())
+    private val _state = MutableStateFlow(
+        FamilyUiState(notificationsEnabled = container.session.notificationsEnabled),
+    )
     val state: StateFlow<FamilyUiState> = _state.asStateFlow()
 
     private val repo = container.requests
@@ -70,6 +130,8 @@ class FamilyViewModel(
     private var handlingResult = false
     private var inviteLoading = false
     private var realtimeStarted = false
+    private var shopsLoadingFlag = false
+    private var safetyLoadingFlag = false
 
     fun start() {
         startRealtime()
@@ -93,6 +155,7 @@ class FamilyViewModel(
             "request.created" -> refresh()
             "request.updated" -> applyRealtimeRequestUpdate(event)
             "member.changed", "rules.changed" -> refresh()
+            "safety.alert" -> refreshSafetyEvents()
             else -> Unit
         }
     }
@@ -155,6 +218,15 @@ class FamilyViewModel(
                             selected = selected,
                             errorCode = null,
                         )
+                        val role = me?.role ?: s.me?.role
+                        if (Roles.isApprover(role.orEmpty())) {
+                            if (s.tab == FamilyTab.SAFETY) {
+                                refreshSafetyEvents(silent = s.safetyLoaded)
+                            } else if (!s.safetyLoaded) {
+                                refreshSafetyEvents(silent = true)
+                            }
+                        }
+                        if (s.tab == FamilyTab.SHOPS && !s.shopsLoaded) refreshShops()
                     } catch (e: ApiException) {
                         val s = _state.value
                         if (s.family == null) {
@@ -196,6 +268,11 @@ class FamilyViewModel(
 
     fun selectTab(tab: FamilyTab) {
         _state.value = _state.value.copy(tab = tab)
+        when (tab) {
+            FamilyTab.SHOPS -> if (!_state.value.shopsLoaded) refreshShops()
+            FamilyTab.SAFETY -> refreshSafetyEvents()
+            else -> Unit
+        }
     }
 
     fun dismissError() {
@@ -314,7 +391,8 @@ class FamilyViewModel(
         val req = s.selected ?: return
         val name = requesterName(req).takeIf { it.isNotBlank() }
             ?: FamilyLookup.member(s.family, req.requesterId)?.displayName
-        container.platform.dialByName(name)
+        val member = FamilyLookup.member(s.family, req.requesterId)
+        container.platform.dialContact(name, member?.phone)
         if (req.riskLevel == RiskLevels.RED) {
             _state.value = _state.value.copy(redGateCallTapped = true, nowMillis = container.platform.nowMillis())
         }
@@ -527,14 +605,15 @@ class FamilyViewModel(
         }
     }
 
-    fun confirm(wentThrough: Boolean) {
+    fun confirm(wentThrough: Boolean, txnRef: String? = null) {
         val req = _state.value.selected ?: return
         if (acting) return
         acting = true
         _state.value = _state.value.copy(busy = true, actionErrorCode = null, showConfirmPrompt = false)
         scope.launch {
             try {
-                val updated = repo.confirmRequest(req.id, wentThrough)
+                val ref = txnRef?.trim()?.takeIf { it.isNotEmpty() }
+                val updated = repo.confirmRequest(req.id, wentThrough, ref)
                 updateRequest(updated)
             } catch (e: ApiException) {
                 _state.value = _state.value.copy(actionErrorCode = e.code)
@@ -624,5 +703,543 @@ class FamilyViewModel(
                 acting = false
             }
         }
+    }
+
+    // ---------------------------------------------------------------------
+    // Member management (F-FAM-06)
+    // ---------------------------------------------------------------------
+
+    fun openRenameMember(member: Member) {
+        if (!isAdmin() && member.id != _state.value.me?.id) return
+        if (member.status == MemberStatuses.REMOVED) return
+        _state.value = _state.value.copy(
+            renameTarget = member,
+            memberErrorCode = null,
+            memberValidationKey = null,
+        )
+    }
+
+    fun closeRenameMember() {
+        _state.value = _state.value.copy(
+            renameTarget = null,
+            memberErrorCode = null,
+            memberValidationKey = null,
+        )
+    }
+
+    fun renameMember(newName: String, phoneNumber: String) {
+        val target = _state.value.renameTarget ?: return
+        if (_state.value.memberBusy) return
+        val name = Validation.displayName(newName)
+        if (name == null) {
+            _state.value = _state.value.copy(memberValidationKey = "validation_name_required", memberErrorCode = null)
+            return
+        }
+        val phone = Validation.normalizePhoneNumber(phoneNumber)
+        if (phone == null) {
+            _state.value = _state.value.copy(memberValidationKey = "validation_phone_invalid", memberErrorCode = null)
+            return
+        }
+        _state.value = _state.value.copy(
+            memberBusy = true,
+            memberErrorCode = null,
+            memberValidationKey = null,
+        )
+        scope.launch {
+            try {
+                familyRepo.updateMember(target.id, displayName = name, phone = phone)
+                val view = familyRepo.getFamily()
+                _state.value = _state.value.copy(family = view, memberBusy = false, renameTarget = null)
+            } catch (e: ApiException) {
+                _state.value = _state.value.copy(memberBusy = false, memberErrorCode = e.code)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(memberBusy = false, memberErrorCode = "NETWORK")
+            }
+        }
+    }
+
+    fun openRemoveMember(member: Member) {
+        if (!isAdmin()) return
+        if (member.id == _state.value.me?.id) return
+        _state.value = _state.value.copy(removeTarget = member, memberErrorCode = null)
+    }
+
+    fun closeRemoveMember() {
+        _state.value = _state.value.copy(removeTarget = null, memberErrorCode = null)
+    }
+
+    fun confirmRemoveMember() {
+        val target = _state.value.removeTarget ?: return
+        if (_state.value.memberBusy) return
+        _state.value = _state.value.copy(memberBusy = true, memberErrorCode = null)
+        scope.launch {
+            try {
+                familyRepo.removeMember(target.id)
+                val view = familyRepo.getFamily()
+                _state.value = _state.value.copy(
+                    family = view,
+                    memberBusy = false,
+                    removeTarget = null,
+                    memberErrorCode = null,
+                )
+            } catch (e: ApiException) {
+                _state.value = _state.value.copy(memberBusy = false, memberErrorCode = e.code)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(memberBusy = false, memberErrorCode = "NETWORK")
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Rules editor (F-APR-07, F-SAFE-06)
+    // ---------------------------------------------------------------------
+
+    fun openRules() {
+        if (!isAdmin()) return
+        _state.value = _state.value.copy(
+            rulesOpen = true,
+            rulesErrorCode = null,
+            rulesValidationKey = null,
+            rulesSaved = false,
+        )
+    }
+
+    fun closeRules() {
+        _state.value = _state.value.copy(
+            rulesOpen = false,
+            rulesErrorCode = null,
+            rulesValidationKey = null,
+            rulesSaved = false,
+        )
+    }
+
+    fun saveRules(maxRupees: String, cosignRupees: String, codeWordHint: String) {
+        if (!isAdmin() || _state.value.rulesBusy) return
+        val maxPaise = Money.parseDecimalToPaise(maxRupees)
+        if (maxPaise == null || maxPaise < Money.MIN_PAISE) {
+            _state.value = _state.value.copy(rulesValidationKey = "rules_max_invalid", rulesErrorCode = null)
+            return
+        }
+        val cosignPaise = if (cosignRupees.isBlank()) {
+            null
+        } else {
+            val parsed = Money.parseDecimalToPaise(cosignRupees)
+            if (parsed == null || parsed < Money.MIN_PAISE) {
+                _state.value = _state.value.copy(rulesValidationKey = "rules_cosign_invalid", rulesErrorCode = null)
+                return
+            }
+            parsed
+        }
+        val hint = codeWordHint.trim()
+        if (hint.length > 100) {
+            _state.value = _state.value.copy(rulesValidationKey = "rules_hint_too_long", rulesErrorCode = null)
+            return
+        }
+        _state.value = _state.value.copy(
+            rulesBusy = true,
+            rulesErrorCode = null,
+            rulesValidationKey = null,
+            rulesSaved = false,
+        )
+        scope.launch {
+            try {
+                val rules = familyRepo.updateRules(
+                    UpdateRulesRequest(
+                        maxAmountPaise = maxPaise,
+                        cosignThresholdPaise = cosignPaise,
+                        // Empty string clears the code-word hint on the server.
+                        codeWordHint = hint,
+                    ),
+                )
+                val view = _state.value.family
+                val updatedFamily = if (view != null) view.copy(rules = rules) else familyRepo.getFamily()
+                _state.value = _state.value.copy(
+                    family = updatedFamily,
+                    rulesBusy = false,
+                    rulesSaved = true,
+                )
+            } catch (e: ApiException) {
+                _state.value = _state.value.copy(rulesBusy = false, rulesErrorCode = e.code)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(rulesBusy = false, rulesErrorCode = "NETWORK")
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Shops management (F-SHOP, D-17)
+    // ---------------------------------------------------------------------
+
+    fun refreshShops() {
+        if (shopsLoadingFlag) return
+        shopsLoadingFlag = true
+        _state.value = _state.value.copy(shopsLoading = true, shopsErrorCode = null)
+        scope.launch {
+            try {
+                val list = familyRepo.listShops()
+                _state.value = _state.value.copy(
+                    shops = list,
+                    shopsLoading = false,
+                    shopsLoaded = true,
+                    shopsErrorCode = null,
+                )
+            } catch (e: ApiException) {
+                _state.value = _state.value.copy(shopsLoading = false, shopsErrorCode = e.code)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(shopsLoading = false, shopsErrorCode = "NETWORK")
+            } finally {
+                shopsLoadingFlag = false
+            }
+        }
+    }
+
+    fun shopMembers(): List<Member> =
+        _state.value.family?.members.orEmpty().filter {
+            it.role == Roles.PROTECTED && it.status != MemberStatuses.REMOVED
+        }
+
+    private fun defaultShopMemberId(): String? =
+        shopMembers().firstOrNull()?.id ?: _state.value.me?.id
+
+    fun openAddShop(forMemberId: String? = null) {
+        if (!isAdmin()) return
+        _state.value = _state.value.copy(
+            shopDialogOpen = true,
+            editingShop = null,
+            shopForMemberId = forMemberId ?: defaultShopMemberId(),
+            shopErrorCode = null,
+            shopValidationKey = null,
+        )
+    }
+
+    fun openEditShop(shop: Shop) {
+        if (!isAdmin()) return
+        _state.value = _state.value.copy(
+            shopDialogOpen = true,
+            editingShop = shop,
+            shopForMemberId = shop.forMemberId,
+            shopErrorCode = null,
+            shopValidationKey = null,
+        )
+    }
+
+    fun closeShopDialog() {
+        _state.value = _state.value.copy(
+            shopDialogOpen = false,
+            editingShop = null,
+            shopForMemberId = null,
+            shopErrorCode = null,
+            shopValidationKey = null,
+        )
+    }
+
+    fun saveShop(
+        forMemberId: String?,
+        vpa: String,
+        payeeName: String,
+        localLabel: String,
+        isMerchant: Boolean,
+    ) {
+        if (!isAdmin() || _state.value.shopBusy) return
+        val cleanVpa = vpa.trim()
+        if (!VPA_RE.matches(cleanVpa)) {
+            _state.value = _state.value.copy(shopValidationKey = "shop_invalid_vpa", shopErrorCode = null)
+            return
+        }
+        val editing = _state.value.editingShop
+        val memberId = forMemberId ?: editing?.forMemberId ?: defaultShopMemberId()
+        if (editing == null && memberId.isNullOrBlank()) {
+            _state.value = _state.value.copy(shopValidationKey = "shop_invalid_vpa", shopErrorCode = null)
+            return
+        }
+        _state.value = _state.value.copy(shopBusy = true, shopErrorCode = null, shopValidationKey = null)
+        scope.launch {
+            try {
+                if (editing == null) {
+                    familyRepo.createShop(
+                        CreateShopRequest(
+                            forMemberId = memberId!!,
+                            vpa = cleanVpa,
+                            payeeName = payeeName.trim().ifEmpty { null },
+                            localLabel = localLabel.trim().ifEmpty { null },
+                            isMerchant = isMerchant,
+                        ),
+                    )
+                } else {
+                    familyRepo.updateShop(
+                        editing.id,
+                        UpdateShopRequest(
+                            vpa = cleanVpa,
+                            // Empty strings clear optional fields on the server.
+                            payeeName = payeeName.trim(),
+                            localLabel = localLabel.trim(),
+                            isMerchant = isMerchant,
+                        ),
+                    )
+                }
+                _state.value = _state.value.copy(shopBusy = false, shopDialogOpen = false, editingShop = null)
+                refreshShops()
+            } catch (e: ApiException) {
+                _state.value = _state.value.copy(shopBusy = false, shopErrorCode = e.code)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(shopBusy = false, shopErrorCode = "NETWORK")
+            }
+        }
+    }
+
+    fun askDeleteShop(shop: Shop) {
+        if (!isAdmin()) return
+        _state.value = _state.value.copy(shopDeleteTarget = shop, shopErrorCode = null)
+    }
+
+    fun dismissDeleteShop() {
+        _state.value = _state.value.copy(shopDeleteTarget = null)
+    }
+
+    fun confirmDeleteShop() {
+        val target = _state.value.shopDeleteTarget ?: return
+        if (_state.value.shopBusy) return
+        _state.value = _state.value.copy(shopBusy = true, shopErrorCode = null)
+        scope.launch {
+            try {
+                familyRepo.deleteShop(target.id)
+                _state.value = _state.value.copy(shopBusy = false, shopDeleteTarget = null)
+                refreshShops()
+            } catch (e: ApiException) {
+                _state.value = _state.value.copy(shopBusy = false, shopDeleteTarget = null, shopErrorCode = e.code)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(shopBusy = false, shopDeleteTarget = null, shopErrorCode = "NETWORK")
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Safety alerts (F-SAFE, PRODUCT §11.4)
+    // ---------------------------------------------------------------------
+
+    fun refreshSafetyEvents(silent: Boolean = false) {
+        val role = _state.value.me?.role
+        if (!Roles.isApprover(role.orEmpty())) return
+        if (safetyLoadingFlag) return
+        safetyLoadingFlag = true
+        if (!silent) _state.value = _state.value.copy(safetyLoading = true, safetyErrorCode = null)
+        scope.launch {
+            try {
+                val page = familyRepo.listSafetyEvents(limit = 50)
+                _state.value = _state.value.copy(
+                    safetyEvents = page.events,
+                    safetyLoading = false,
+                    safetyLoaded = true,
+                    safetyErrorCode = null,
+                )
+            } catch (e: ApiException) {
+                _state.value = _state.value.copy(
+                    safetyLoading = false,
+                    safetyErrorCode = if (silent) _state.value.safetyErrorCode else e.code,
+                )
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(
+                    safetyLoading = false,
+                    safetyErrorCode = if (silent) _state.value.safetyErrorCode else "NETWORK",
+                )
+            } finally {
+                safetyLoadingFlag = false
+            }
+        }
+    }
+
+    fun ackSafetyEvent(id: String) {
+        if (_state.value.safetyAckBusyId != null) return
+        _state.value = _state.value.copy(safetyAckBusyId = id, safetyErrorCode = null)
+        scope.launch {
+            try {
+                val updated = familyRepo.ackSafetyEvent(id)
+                val list = _state.value.safetyEvents.map { if (it.id == id) updated else it }
+                _state.value = _state.value.copy(safetyEvents = list, safetyAckBusyId = null)
+            } catch (e: ApiException) {
+                _state.value = _state.value.copy(safetyAckBusyId = null, safetyErrorCode = e.code)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(safetyAckBusyId = null, safetyErrorCode = "NETWORK")
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Fraud report (F-FRAUD, PRODUCT §5.7)
+    // ---------------------------------------------------------------------
+
+    fun openFraudReportForRequest(req: PaymentRequest) {
+        _state.value = _state.value.copy(
+            fraudOpen = true,
+            fraudRequest = req,
+            fraudEvent = null,
+            fraudBusy = false,
+            fraudErrorCode = null,
+            fraudSubmitted = false,
+            nowMillis = container.platform.nowMillis(),
+        )
+    }
+
+    fun openFraudReportForEvent(event: SafetyEvent) {
+        _state.value = _state.value.copy(
+            fraudOpen = true,
+            fraudRequest = null,
+            fraudEvent = event,
+            fraudBusy = false,
+            fraudErrorCode = null,
+            fraudSubmitted = false,
+            nowMillis = container.platform.nowMillis(),
+        )
+    }
+
+    /** Closes the fraud-report screen and returns to whichever screen opened it. */
+    fun closeFraudReport() {
+        _state.value = _state.value.copy(
+            fraudOpen = false,
+            fraudRequest = null,
+            fraudEvent = null,
+            fraudBusy = false,
+            fraudErrorCode = null,
+            fraudSubmitted = false,
+        )
+    }
+
+    fun submitFraudReport() {
+        val s = _state.value
+        if (s.fraudBusy || s.fraudSubmitted) return
+        val req = s.fraudRequest
+        val event = s.fraudEvent
+        if (req == null && event == null) return
+        val details = buildJsonObject {
+            if (req != null) {
+                put("amountPaise", JsonPrimitive(req.amountPaise))
+                put("payeeVpa", JsonPrimitive(req.payeeVpa))
+                req.payeeName?.let { put("payeeName", JsonPrimitive(it)) }
+                put("isMerchant", JsonPrimitive(req.isMerchant))
+                put("requestCreatedAt", JsonPrimitive(req.createdAt))
+                put("requestUpdatedAt", JsonPrimitive(req.updatedAt))
+                req.upiTxnRef?.let { put("utr", JsonPrimitive(it)) }
+                put("requestStatus", JsonPrimitive(req.status))
+            }
+            if (event != null) {
+                put("safetyEventId", JsonPrimitive(event.id))
+                put("safetyKind", JsonPrimitive(event.kind))
+                event.context?.let { put("safetyContext", it) }
+            }
+            container.platform.upiAppLabel()?.let { put("upiApp", JsonPrimitive(it)) }
+            put("channel", JsonPrimitive("mobile"))
+        }
+        _state.value = s.copy(fraudBusy = true, fraudErrorCode = null)
+        scope.launch {
+            try {
+                familyRepo.createFraudReport(req?.id, details)
+                _state.value = _state.value.copy(fraudBusy = false, fraudSubmitted = true)
+            } catch (e: ApiException) {
+                _state.value = _state.value.copy(fraudBusy = false, fraudErrorCode = e.code)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(fraudBusy = false, fraudErrorCode = "NETWORK")
+            }
+        }
+    }
+
+    fun dialCyberHelpline() {
+        container.platform.dialNumber("1930")
+    }
+
+    fun openCyberPortal() {
+        container.platform.openUrl("https://cybercrime.gov.in")
+    }
+
+    fun copyFraudSummary(text: String) {
+        container.platform.copyToClipboard("ParivaarPay", text)
+    }
+
+    /** Seconds since payment (for PAID requests) or since the alert was raised. */
+    fun fraudElapsedSeconds(): Long? {
+        val s = _state.value
+        val req = s.fraudRequest
+        val iso = if (req != null && req.status == RequestStatuses.PAID) {
+            req.updatedAt
+        } else {
+            s.fraudEvent?.createdAt
+        }
+        if (iso == null) return null
+        val then = container.platform.isoMillis(iso) ?: return null
+        val now = s.nowMillis.takeIf { it > 0L } ?: container.platform.nowMillis()
+        return ((now - then) / 1000L).coerceAtLeast(0L)
+    }
+
+    // ---------------------------------------------------------------------
+    // Settings
+    // ---------------------------------------------------------------------
+
+    fun openSettings() {
+        _state.value = _state.value.copy(
+            settingsOpen = true,
+            settingsErrorCode = null,
+            settingsSavedLanguage = null,
+        )
+    }
+
+    fun closeSettings() {
+        _state.value = _state.value.copy(
+            settingsOpen = false,
+            settingsErrorCode = null,
+            settingsSavedLanguage = null,
+        )
+    }
+
+    fun currentLocale(): String = container.session.locale ?: "en"
+
+    fun setOwnLanguage(tag: String) {
+        val locale = when {
+            tag.startsWith("hi") -> "hi"
+            tag.startsWith("kn") -> "kn"
+            else -> "en"
+        }
+        val me = _state.value.me ?: return
+        if (_state.value.settingsBusy) return
+        _state.value = _state.value.copy(settingsBusy = true, settingsErrorCode = null)
+        scope.launch {
+            try {
+                val updated = familyRepo.updateMember(me.id, locale = locale)
+                container.session.locale = locale
+                container.platform.setAppLocale(locale)
+                val view = _state.value.family
+                val family = if (view != null) {
+                    view.copy(members = view.members.map { if (it.id == updated.id) updated else it })
+                } else {
+                    view
+                }
+                _state.value = _state.value.copy(
+                    family = family,
+                    me = if (me.id == updated.id) updated else _state.value.me,
+                    settingsBusy = false,
+                    settingsSavedLanguage = locale,
+                )
+            } catch (e: ApiException) {
+                _state.value = _state.value.copy(settingsBusy = false, settingsErrorCode = e.code)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(settingsBusy = false, settingsErrorCode = "NETWORK")
+            }
+        }
+    }
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        container.session.notificationsEnabled = enabled
+        _state.value = _state.value.copy(notificationsEnabled = enabled)
+        if (enabled) container.platform.ensureNotificationPermission()
+    }
+
+    fun requestNotificationPermission() {
+        container.platform.ensureNotificationPermission()
+    }
+
+    fun upiAppLabel(): String? = container.platform.upiAppLabel()
+
+    fun appVersion(): String = container.platform.deviceInfo().appVersion
+
+    companion object {
+        private val VPA_RE = Regex("^[a-z0-9._-]{2,}@[a-z0-9.-]{2,}$", RegexOption.IGNORE_CASE)
     }
 }

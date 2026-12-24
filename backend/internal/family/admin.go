@@ -668,8 +668,8 @@ func (s *Service) applyRecovery(ctx context.Context, id uuid.UUID, now time.Time
 
 	newMemberID := ids.New()
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO members (id, family_id, device_id, role, status, display_name, locale, token_version)
-		VALUES ($1, $2, $3, 'ADMIN', 'ACTIVE', $4, $5, $6)`,
+		INSERT INTO members (id, family_id, device_id, role, status, display_name, phone, locale, token_version)
+		VALUES ($1, $2, $3, 'ADMIN', 'ACTIVE', $4, '', $5, $6)`,
 		newMemberID, familyID, newDeviceID, oldName, oldLocale, newDeviceTV); err != nil {
 		return false, err
 	}

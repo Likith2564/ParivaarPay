@@ -38,6 +38,7 @@
     <string name="btn_create_family">Create family</string>
     <string name="creating_family">Creating family…</string>
     <string name="validation_name_required">Enter a name</string>
+    <string name="validation_phone_invalid">Enter a phone number with 7–15 digits, optionally starting with +.</string>
     <string name="validation_family_required">Enter a family name</string>
     <string name="validation_pin_format">PIN must be 4 to 6 digits</string>
     <string name="validation_pin_mismatch">PINs do not match</string>
@@ -51,13 +52,14 @@
     <!-- Join flow -->
     <string name="join_title_protected">Join as Maa</string>
     <string name="join_title_approver">Join as a helper</string>
+    <string name="join_title">Join your family</string>
     <string name="join_instructions">Scan the invite QR shown on the admin’s phone, or paste the invite link.</string>
     <string name="btn_scan_invite">Scan invite QR</string>
     <string name="field_invite_link">Invite link or code</string>
     <string name="field_display_name">Your name</string>
     <string name="btn_join_family">Join family</string>
     <string name="joining">Joining…</string>
-    <string name="validation_invite_invalid">Enter a valid invite link or code</string>
+    <string name="validation_invite_recovery_code">This is a recovery code, not a Maa invite. Ask the admin to share or scan the Invite Maa link/QR.</string>
     <string name="validation_display_name_required">Enter a name</string>
 
     <!-- Pending confirmation (F-FAM-03) -->
@@ -121,7 +123,11 @@
     <string name="maa_paid_utr_label">Ref (UTR)</string>
     <string name="maa_paid_time_label">Time</string>
     <string name="maa_paid_spoken">Money sent</string>
+    <!-- Paid receipt sharing (for shopkeeper) -->
     <string name="maa_paid_done">Done</string>
+    <string name="maa_paid_copy_receipt">Copy receipt</string>
+    <string name="maa_paid_share_receipt">Share receipt</string>
+    <string name="maa_paid_receipt_text">Payment done. ₹%1$s paid to %2$s. Paid by %3$s. Ref (UTR): %4$s. Time: %5$s.</string>
 
     <!-- Not paid screen (F-CONF-05) -->
     <string name="maa_not_paid_title">Payment not done</string>
@@ -194,6 +200,7 @@
     <string name="btn_confirm_unsure">Not sure</string>
     <string name="confirm_dialog_title">Did the payment go through?</string>
     <string name="confirm_dialog_body">The UPI app did not give a clear result. Please check and confirm.</string>
+    <string name="confirm_txn_ref_hint">UPI Ref / UTR (optional)</string>
     <string name="decline_dialog_title">Why are you declining?</string>
     <string name="decline_note_hint">Note (optional)</string>
     <string name="btn_submit_decline">Decline request</string>
@@ -302,4 +309,127 @@
     <string name="family_rules_title">Family rules</string>
     <string name="or_divider">or</string>
     <string name="request_paid_by">Paid by %1$s</string>
+    <string name="maa_safety_title">Stop! Be Careful, Maa.</string>
+    <string name="maa_safety_body_call">Are you on a call with someone you don\'t know? Police and banks never ask for money on a call.</string>
+    <string name="maa_safety_body_screen">Someone may be watching your screen. Do not share your screen or your PIN with anyone.</string>
+    <string name="maa_safety_call_admin">Hang up &amp; call %1$s</string>
+    <string name="maa_safety_call_family">Hang up &amp; call family</string>
+    <string name="maa_safety_im_safe">I\'m safe</string>
+
+    <!-- Family navigation -->
+    <string name="family_shops_tab">Shops</string>
+    <string name="family_alerts_tab">Alerts</string>
+    <string name="family_settings_cd">Settings</string>
+    <string name="family_settings_title">Settings</string>
+    <string name="family_rules_edit">Edit rules</string>
+    <string name="family_rules_cosign">Second OK above %1$s</string>
+    <string name="family_rules_code_word">Family word: %1$s</string>
+    <string name="family_rules_code_word_none">No family word set</string>
+    <string name="family_member_joined">Joined %1$s</string>
+
+    <!-- Member management -->
+    <string name="btn_edit">Edit</string>
+    <string name="btn_save">Save</string>
+    <string name="btn_remove">Remove</string>
+    <string name="rename_member_title">Edit family member</string>
+    <string name="field_member_name">Name</string>
+    <string name="field_member_phone">Phone number (optional)</string>
+    <string name="member_phone_help">Used only to open your phone dialer when family call each other. Include country code if needed.</string>
+    <string name="remove_member_title">Remove %1$s?</string>
+    <string name="remove_member_body">%1$s will lose access to this family on their phone.</string>
+    <string name="btn_remove_member">Remove member</string>
+
+    <!-- Rules editor -->
+    <string name="rules_title">Family rules</string>
+    <string name="rules_subtitle">Limits that apply to Maa’s payments.</string>
+    <string name="rules_max_label">Maximum per payment (₹)</string>
+    <string name="rules_max_help">Payments above this amount are blocked on Maa’s phone.</string>
+    <string name="rules_cosign_label">Second OK above (₹) (optional)</string>
+    <string name="rules_cosign_help">Leave empty to turn off the second OK.</string>
+    <string name="rules_codeword_label">Family code word (optional)</string>
+    <string name="rules_codeword_help">A secret word only your family knows. Ask Maa to ask for it when a caller claims to be family.</string>
+    <string name="rules_save">Save rules</string>
+    <string name="rules_saved">Family rules saved</string>
+    <string name="validation_rules_max_invalid">Enter a valid amount of at least ₹1</string>
+    <string name="validation_rules_cosign_invalid">Enter a valid amount of at least ₹1, or leave it empty</string>
+    <string name="validation_rules_hint_too_long">Keep the family word under 100 characters</string>
+    <string name="validation_shop_invalid_vpa">Enter a UPI ID like name@bank</string>
+
+    <!-- Shops management -->
+    <string name="shops_family_title">Saved shops</string>
+    <string name="shops_family_subtitle">Shops Maa can pay with one tap.</string>
+    <string name="shops_for">For %1$s</string>
+    <string name="shops_empty_family">No shops saved yet. Add a regular shop so Maa can pay without scanning.</string>
+    <string name="btn_add_shop">Add shop</string>
+    <string name="shops_add_title">Add a shop</string>
+    <string name="shops_edit_title">Edit shop</string>
+    <string name="field_shop_vpa">UPI ID (like name@bank)</string>
+    <string name="field_shop_payee_name">Shop name on the payment (optional)</string>
+    <string name="field_shop_local_label">Name Maa calls it (optional)</string>
+    <string name="field_shop_merchant">This is a shop or business</string>
+    <string name="field_shop_for">Save for</string>
+    <string name="btn_save_shop">Save shop</string>
+    <string name="delete_shop_title">Remove this shop?</string>
+    <string name="delete_shop_body">%1$s will no longer appear in Maa’s saved shops.</string>
+
+    <!-- Safety alerts -->
+    <string name="safety_alerts_title">Safety alerts</string>
+    <string name="safety_alerts_subtitle">Signals from Maa’s phone when something looks risky.</string>
+    <string name="safety_empty">No safety alerts yet.</string>
+    <string name="safety_kind_PAYMENT_APP_DURING_RISKY_CALL">Payment app opened during a risky call</string>
+    <string name="safety_kind_SCREEN_SHARE_DETECTED">Screen-sharing app opened</string>
+    <string name="safety_kind_UNKNOWN_CALL_LONG">Long call from an unknown number</string>
+    <string name="safety_kind_OTHER">Safety alert</string>
+    <string name="safety_event_detail_call">Unknown call for %1$d minutes</string>
+    <string name="safety_event_detail_app">App: %1$s</string>
+    <string name="safety_event_ack">Mark as safe</string>
+    <string name="safety_event_acked">Marked safe by %1$s</string>
+    <string name="safety_event_acked_plain">Marked as safe</string>
+
+    <!-- Fraud report -->
+    <string name="btn_report_fraud">Report fraud</string>
+    <string name="fraud_title">Report fraud</string>
+    <string name="fraud_subtitle">Call the cyber helpline right away. The first few hours matter most.</string>
+    <string name="btn_call_1930">Call 1930 (cyber helpline)</string>
+    <string name="fraud_call_hint">Opens the dialer. Press call to talk to the cyber helpline.</string>
+    <string name="fraud_summary_title">Payment summary to read out</string>
+    <string name="fraud_summary_amount">Amount: %1$s</string>
+    <string name="fraud_summary_time">Paid at: %1$s</string>
+    <string name="fraud_summary_utr">UTR: %1$s</string>
+    <string name="fraud_summary_vpa">Payee UPI ID: %1$s</string>
+    <string name="fraud_summary_payee">Payee: %1$s</string>
+    <string name="fraud_summary_app">Bank / UPI app: %1$s</string>
+    <string name="fraud_summary_alert">Alert: %1$s</string>
+    <string name="fraud_summary_member">Member: %1$s</string>
+    <string name="fraud_summary_not_available">Not available</string>
+    <string name="btn_copy_summary">Copy summary</string>
+    <string name="btn_open_cyber_portal">Open cybercrime.gov.in</string>
+    <string name="btn_log_report">Save fraud report to family</string>
+    <string name="fraud_logged">Fraud report saved. Your family can see it.</string>
+    <string name="fraud_time_since">Time since payment: %1$s</string>
+    <string name="fraud_time_since_alert">Time since alert: %1$s</string>
+    <string name="duration_hm">%1$dh %2$dmin</string>
+    <string name="duration_ms">%1$dmin %2$ds</string>
+    <string name="fraud_help">After calling 1930, also inform your bank and family.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_account_title">Your account</string>
+    <string name="settings_name_label">Name: %1$s</string>
+    <string name="settings_role_label">Role: %1$s</string>
+    <string name="settings_language_title">Your language</string>
+    <string name="settings_language_help">Applies to your account on this phone.</string>
+    <string name="settings_notifications_title">Notifications</string>
+    <string name="settings_notifications_help">Get notified about new payment requests and safety alerts.</string>
+    <string name="settings_allow_notifications">Allow phone notifications</string>
+    <string name="settings_upi_title">UPI app</string>
+    <string name="settings_upi_current">Current UPI app: %1$s</string>
+    <string name="settings_upi_none">No UPI app found on this phone</string>
+    <string name="settings_upi_help">Android asks which UPI app to use each time. Pick the same one to remember it.</string>
+    <string name="settings_recovery_title">Recovery code</string>
+    <string name="settings_recovery_help">The recovery code was shown once when the family was created. It is needed to move the admin phone to a new phone. Keep it written down somewhere safe — the app cannot show it again.</string>
+    <string name="settings_about_title">About ParivaarPay</string>
+    <string name="settings_about_help">Version %1$s. ParivaarPay never handles money, UPI PINs, or bank accounts. Payments always happen in your UPI app.</string>
+    <string name="settings_language_saved">Language changed</string>
+    <string name="settings_saved">Saved</string>
 </resources>

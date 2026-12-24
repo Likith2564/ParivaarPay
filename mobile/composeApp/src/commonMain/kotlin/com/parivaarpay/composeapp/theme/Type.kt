@@ -34,9 +34,9 @@ object ParivaarType {
         lineHeight = 28.sp,
     )
     val MaaLabelMedium = TextStyle(
-        fontSize = 16.sp,
+        fontSize = 20.sp,
         fontWeight = FontWeight.SemiBold,
-        lineHeight = 22.sp,
+        lineHeight = 28.sp,
     )
 
     // ----- Family Theme: crisp, modern fintech -----
@@ -117,14 +117,14 @@ val MaaTypography = Typography(
     displaySmall = ParivaarType.MaaDisplayTitle,
     headlineLarge = ParivaarType.MaaDisplayTitle,
     headlineMedium = ParivaarType.MaaDisplayTitle,
-    headlineSmall = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp),
-    titleLarge = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, lineHeight = 28.sp),
-    titleMedium = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, lineHeight = 26.sp),
+    headlineSmall = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold, lineHeight = 36.sp),
+    titleLarge = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.SemiBold, lineHeight = 36.sp),
+    titleMedium = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, lineHeight = 28.sp),
     titleSmall = ParivaarType.MaaLabelMedium,
     bodyLarge = ParivaarType.MaaBodyLarge,
-    bodyMedium = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Normal, lineHeight = 26.sp),
+    bodyMedium = ParivaarType.MaaBodyLarge,
     bodySmall = ParivaarType.MaaLabelMedium,
     labelLarge = ParivaarType.MaaButtonLarge,
     labelMedium = ParivaarType.MaaLabelMedium,
-    labelSmall = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp),
+    labelSmall = ParivaarType.MaaLabelMedium,
 )

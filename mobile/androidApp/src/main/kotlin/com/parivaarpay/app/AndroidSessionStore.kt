@@ -50,6 +50,10 @@ class AndroidSessionStore(
         get() = prefs.getString(KEY_LOCALE, null)
         set(value) = putNullable(KEY_LOCALE, value)
 
+    override var notificationsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_NOTIFICATIONS, true)
+        set(value) = prefs.edit().putBoolean(KEY_NOTIFICATIONS, value).apply()
+
     private fun putNullable(key: String, value: String?) {
         prefs.edit().apply {
             if (value == null) remove(key) else putString(key, value)
@@ -66,6 +70,7 @@ class AndroidSessionStore(
         const val KEY_MEMBER_ROLE = "member_role"
         const val KEY_APP_MODE = "app_mode"
         const val KEY_LOCALE = "locale"
+        const val KEY_NOTIFICATIONS = "notifications_enabled"
 
         fun open(context: Context): SharedPreferences = try {
             build(context)

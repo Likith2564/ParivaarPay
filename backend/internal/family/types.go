@@ -36,6 +36,7 @@ var (
 	pinRE    = regexp.MustCompile(`^\d{4,6}$`)
 	localeRE = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$`)
 	vpaRE    = regexp.MustCompile(`^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$`)
+	phoneRE  = regexp.MustCompile(`^\+?[0-9]{7,15}$`)
 )
 
 // Actor is the authenticated caller, resolved from DB on every request.
@@ -59,6 +60,7 @@ type Member struct {
 	Role        string    `json:"role"`
 	Status      string    `json:"status"`
 	DisplayName string    `json:"displayName"`
+	Phone       string    `json:"phone"`
 	Locale      string    `json:"locale"`
 	CreatedAt   time.Time `json:"createdAt"`
 }
@@ -156,6 +158,18 @@ func validLocale(loc string) (string, *apperr.Error) {
 		return "", apperr.Field("locale", "must be a language tag like en, hi, ta-IN")
 	}
 	return loc, nil
+}
+
+func validPhone(field, raw string) (string, *apperr.Error) {
+	repl := strings.NewReplacer(" ", "", "-", "", "(", "", ")", "", ".", "")
+	s := repl.Replace(strings.TrimSpace(raw))
+	if s == "" {
+		return "", nil
+	}
+	if !phoneRE.MatchString(s) {
+		return "", apperr.Field(field, "must be 7-15 digits, optionally starting with +")
+	}
+	return s, nil
 }
 
 func ValidVPA(vpa string) bool { return vpaRE.MatchString(vpa) }

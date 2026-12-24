@@ -131,6 +131,9 @@ func run() error {
 			Outbox:         dispatcher,
 			Metrics:        reg,
 			MetricsToken:   cfg.MetricsToken,
+
+			AndroidPackageName: cfg.AndroidPackageName,
+			AndroidCertSHA256:  cfg.AndroidCertSHA256,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		// Read/WriteTimeout are 0 so long-lived WebSocket connections are not

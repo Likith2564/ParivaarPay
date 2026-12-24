@@ -8,10 +8,12 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.animation.DecelerateInterpolator
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.app.ActivityCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.parivaarpay.composeapp.AppRoot
 import com.parivaarpay.shared.data.UpiLaunchResult
 
@@ -39,17 +41,44 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splash = installSplashScreen()
+        splash.setOnExitAnimationListener { splashView ->
+            splashView.view.animate()
+                .alpha(0f)
+                .scaleX(1.08f)
+                .scaleY(1.08f)
+                .setDuration(300L)
+                .setInterpolator(DecelerateInterpolator())
+                .withEndAction { splashView.remove() }
+                .start()
+        }
         super.onCreate(savedInstanceState)
         val app = application as ParivaarPayApp
         val container = app.container
         val platform = container.platform as? AndroidPlatformServices
         platform?.host = this
+        handleInviteIntent(intent)
 
         setContentView(
             ComposeView(this).apply {
                 setContent { AppRoot(container) }
             },
         )
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleInviteIntent(intent)
+    }
+
+    /** Routes /i/<token> invite links from the share sheet/browser into onboarding. */
+    private fun handleInviteIntent(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val data = intent.data ?: return
+        if (data.path?.startsWith("/i/") != true) return
+        val platform = (application as? ParivaarPayApp)?.container?.platform as? AndroidPlatformServices ?: return
+        platform.receiveInviteLink(data.toString())
     }
 
     override fun onStart() {

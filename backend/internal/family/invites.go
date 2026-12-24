@@ -165,10 +165,10 @@ func (s *Service) RedeemInviteTx(ctx context.Context, tx pgx.Tx, deviceID uuid.U
 	memberID := ids.New()
 	m := Member{}
 	err = tx.QueryRow(ctx, `
-		INSERT INTO members (id, family_id, device_id, role, status, display_name, locale, token_version)
-		VALUES ($1, $2, $3, $4::member_role, 'PENDING_CONFIRMATION', $5, $6, $7)
+		INSERT INTO members (id, family_id, device_id, role, status, display_name, phone, locale, token_version)
+		VALUES ($1, $2, $3, $4::member_role, 'PENDING_CONFIRMATION', $5, '', $6, $7)
 		RETURNING `+memberCols, memberID, familyID, deviceID, role, name, loc, deviceTV).Scan(
-		&m.ID, &m.FamilyID, &m.DeviceID, &m.Role, &m.Status, &m.DisplayName, &m.Locale, &m.CreatedAt)
+		&m.ID, &m.FamilyID, &m.DeviceID, &m.Role, &m.Status, &m.DisplayName, &m.Phone, &m.Locale, &m.CreatedAt)
 	if err != nil {
 		return RedeemResult{}, err
 	}

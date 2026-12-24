@@ -597,7 +597,7 @@ paths:
     patch:
       tags: [members]
       operationId: updateMember
-      summary: Update displayName/locale (ADMIN any member; member self)
+      summary: Update displayName, locale, and optional phone (ADMIN any member; member self)
       security:
         - bearerAuth: []
       parameters:
@@ -615,6 +615,10 @@ paths:
                   maxLength: 60
                 locale:
                   type: string
+                phone:
+                  type: string
+                  description: Optional phone number for system-dialer prefilling; empty string clears it.
+                  maxLength: 24
       responses:
         "200":
           description: Updated member
@@ -1849,7 +1853,7 @@ components:
           example: 300
     Member:
       type: object
-      required: [id, familyId, deviceId, role, status, displayName, locale, createdAt]
+      required: [id, familyId, deviceId, role, status, displayName, locale, createdAt, phone]
       properties:
         id:
           type: string
@@ -1868,6 +1872,9 @@ components:
           enum: [PENDING_CONFIRMATION, ACTIVE, REMOVED]
         displayName:
           type: string
+        phone:
+          type: string
+          description: Optional family-provided contact number, only for opening the system dialer.
         locale:
           type: string
         createdAt:

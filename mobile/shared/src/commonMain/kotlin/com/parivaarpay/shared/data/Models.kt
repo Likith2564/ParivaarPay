@@ -101,6 +101,7 @@ data class Member(
     val displayName: String,
     val locale: String,
     val createdAt: String,
+    val phone: String = "",
 )
 
 @Serializable
@@ -166,6 +167,7 @@ data class RedeemResult(
 data class UpdateMemberRequest(
     val displayName: String? = null,
     val locale: String? = null,
+    val phone: String? = null,
 )
 
 @Serializable
@@ -199,6 +201,73 @@ data class Shop(
 
 @Serializable
 data class ShopList(val shops: List<Shop> = emptyList())
+
+@Serializable
+data class CreateShopRequest(
+    val forMemberId: String,
+    val vpa: String,
+    val payeeName: String? = null,
+    val localLabel: String? = null,
+    val isMerchant: Boolean? = null,
+)
+
+@Serializable
+data class UpdateShopRequest(
+    val vpa: String? = null,
+    val payeeName: String? = null,
+    val localLabel: String? = null,
+    val isMerchant: Boolean? = null,
+)
+
+// ---------------------------------------------------------------------------
+// Safety alerts & fraud reports (F-SAFE, F-FRAUD, PRODUCT §5.7)
+// ---------------------------------------------------------------------------
+
+@Serializable
+data class CreateSafetyEventRequest(
+    val kind: String,
+    val context: JsonObject = JsonObject(emptyMap()),
+)
+
+@Serializable
+data class SafetyEvent(
+    val id: String,
+    val familyId: String,
+    val memberId: String,
+    val kind: String,
+    val context: JsonObject? = null,
+    val acknowledgedAt: String? = null,
+    val acknowledgedBy: String? = null,
+    val createdAt: String,
+)
+
+@Serializable
+data class SafetyEventList(
+    val events: List<SafetyEvent> = emptyList(),
+    val nextCursor: String? = null,
+)
+
+@Serializable
+data class CreateFraudReportRequest(
+    val requestId: String? = null,
+    val details: JsonObject = JsonObject(emptyMap()),
+)
+
+@Serializable
+data class FraudReport(
+    val id: String,
+    val familyId: String,
+    val requestId: String? = null,
+    val reportedBy: String,
+    val details: JsonObject? = null,
+    val createdAt: String,
+)
+
+@Serializable
+data class FraudReportList(
+    val reports: List<FraudReport> = emptyList(),
+    val nextCursor: String? = null,
+)
 
 // ---------------------------------------------------------------------------
 // Safety snapshot + payment requests (D-7, D-8, D-9)

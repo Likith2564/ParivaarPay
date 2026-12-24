@@ -6,9 +6,9 @@
         <item name="android:navigationBarColor">#F8F7F4</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:textColorPrimary">#1C1917</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_empty</item>
         <item name="android:windowSplashScreenBackground">#F8F7F4</item>
-        <item name="android:windowSplashScreenAnimationDuration">600</item>
+        <item name="android:windowSplashScreenAnimationDuration">300</item>
     </style>
 
     <style name="Theme.ParivaarPay.Scan" parent="Theme.AppCompat.NoActionBar">

@@ -31,6 +31,7 @@ interface SessionStore {
     var memberRole: String?
     var appMode: String? // UNSET/FAMILY/MAA
     var locale: String?
+    var notificationsEnabled: Boolean
 
     fun saveTokens(accessToken: String, refreshToken: String) {
         this.accessToken = accessToken
@@ -67,6 +68,7 @@ class InMemorySessionStore(
     override var memberRole: String? = null
     override var appMode: String? = null
     override var locale: String? = null
+    override var notificationsEnabled: Boolean = true
 }
 
 object Modes {
@@ -107,6 +109,25 @@ interface PlatformServices {
     fun formatTime(isoTimestamp: String): String
     fun nowMillis(): Long
 
+    /** Opens an external link (e.g. national cybercrime portal) in the browser. */
+    fun openUrl(url: String) {}
+
+    /** Opens the system dialer with a raw phone number (e.g. 1930 cyber helpline). */
+    fun dialNumber(number: String) {
+        dialByName(number)
+    }
+
+    /** Opens the system dialer for a saved family member; never places a call automatically. */
+    fun dialContact(name: String?, phoneNumber: String?) {
+        if (!phoneNumber.isNullOrBlank()) dialNumber(phoneNumber) else dialByName(name)
+    }
+
+    /** Label of the app that currently handles UPI payment intents, if any. */
+    fun upiAppLabel(): String? = null
+
+    /** Epoch millis for an ISO-8601 API timestamp, when the platform can parse it. */
+    fun isoMillis(isoTimestamp: String): Long? = null
+
     /** Today's localized weekday + date for the Maa home greeting. */
     fun todayLabel(): String = ""
 
@@ -115,6 +136,12 @@ interface PlatformServices {
 
     /** Android asks for POST_NOTIFICATIONS when a signed-in member is ready. */
     fun ensureNotificationPermission() {}
+
+    /** Returns and clears an invite App Link received by the host activity. */
+    fun consumeInviteLink(): String? = null
+
+    /** Host activity forwards new invite App Links here while the UI is alive. */
+    fun setInviteLinkListener(listener: ((String) -> Unit)?) {}
 }
 
 /** Small RFC 4122 v4 UUID helper (common Kotlin, no java.util.UUID). */

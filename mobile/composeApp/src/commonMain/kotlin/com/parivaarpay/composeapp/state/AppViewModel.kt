@@ -79,6 +79,33 @@ class AppViewModel(
     private var booting = false
     private var checkingPending = false
     private var recoveryReady: AppState.Ready? = null
+    private var pendingInviteLink: String? = null
+
+    /**
+     * Invite App Link handler: pre-fills the join screen with the link. During
+     * boot it is queued and applied once onboarding is reached; while already
+     * signed in it is ignored because membership is managed from the family.
+     */
+    fun openInviteLink(raw: String) {
+        val link = raw.trim()
+        if (link.isEmpty() || InviteTokens.extract(link) == null) return
+        when (_state.value) {
+            AppState.Loading -> pendingInviteLink = link
+            is AppState.Onboarding, is AppState.Join -> {
+                pendingInviteLink = null
+                _state.value = AppState.Join(targetRole = "", inviteInput = link)
+            }
+            else -> Unit
+        }
+    }
+
+    private fun applyPendingInviteLink() {
+        val link = pendingInviteLink ?: return
+        pendingInviteLink = null
+        if (InviteTokens.extract(link) != null) {
+            _state.value = AppState.Join(targetRole = "", inviteInput = link)
+        }
+    }
 
     fun start() {
         if (booting) return
@@ -90,6 +117,7 @@ class AppViewModel(
                 val memberId = session.memberId
                 if (memberId == null) {
                     _state.value = onboardingState()
+                    applyPendingInviteLink()
                     return@launch
                 }
                 val view = container.family.getFamily()
@@ -280,7 +308,12 @@ class AppViewModel(
 
     fun onInviteInputChange(value: String) {
         val s = _state.value as? AppState.Join ?: return
-        _state.value = s.copy(inviteInput = value, validationKey = null, errorCode = null)
+        val looksLikeRecoveryCode = Regex("^[A-Z0-9]{4}(?:-[A-Z0-9]{4}){5,}$", RegexOption.IGNORE_CASE).matches(value.trim())
+        _state.value = s.copy(
+            inviteInput = value,
+            validationKey = if (looksLikeRecoveryCode) "validation_invite_recovery_code" else null,
+            errorCode = null,
+        )
     }
 
     fun onInviteScanned(raw: String) {

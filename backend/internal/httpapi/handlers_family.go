@@ -140,12 +140,13 @@ func (s *Server) handleUpdateMember(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		DisplayName *string `json:"displayName"`
 		Locale      *string `json:"locale"`
+		Phone       *string `json:"phone"`
 	}
 	if _, err := decodeBody(r, &in); err != nil {
 		writeError(w, r, err)
 		return
 	}
-	m, err := s.fam.UpdateMember(r.Context(), actorOf(p), id, in.DisplayName, in.Locale)
+	m, err := s.fam.UpdateMember(r.Context(), actorOf(p), id, in.DisplayName, in.Locale, in.Phone)
 	if err != nil {
 		writeError(w, r, err)
 		return

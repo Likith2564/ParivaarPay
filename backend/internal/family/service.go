@@ -24,11 +24,11 @@ type Service struct {
 	BaseURL string
 }
 
-const memberCols = `id, family_id, device_id, role::text, status::text, display_name, locale, created_at`
+const memberCols = `id, family_id, device_id, role::text, status::text, display_name, phone, locale, created_at`
 
 func scanMember(row pgx.Row) (Member, error) {
 	var m Member
-	err := row.Scan(&m.ID, &m.FamilyID, &m.DeviceID, &m.Role, &m.Status, &m.DisplayName, &m.Locale, &m.CreatedAt)
+	err := row.Scan(&m.ID, &m.FamilyID, &m.DeviceID, &m.Role, &m.Status, &m.DisplayName, &m.Phone, &m.Locale, &m.CreatedAt)
 	return m, err
 }
 
@@ -152,8 +152,8 @@ func (s *Service) CreateFamily(ctx context.Context, deviceID uuid.UUID, in Creat
 		return CreateFamilyResult{}, err
 	}
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO members (id, family_id, device_id, role, status, display_name, locale, token_version)
-		VALUES ($1, $2, $3, 'ADMIN', 'ACTIVE', $4, $5, $6)`,
+		INSERT INTO members (id, family_id, device_id, role, status, display_name, phone, locale, token_version)
+		VALUES ($1, $2, $3, 'ADMIN', 'ACTIVE', $4, '', $5, $6)`,
 		memberID, familyID, deviceID, adminName, locale, deviceTV); err != nil {
 		return CreateFamilyResult{}, err
 	}
@@ -434,11 +434,12 @@ func (s *Service) VerifyAdminPIN(ctx context.Context, actor Actor, deviceID uuid
 	return UnlockResult{UnlockToken: token, ExpiresIn: int(auth.UnlockTTL.Seconds())}, nil
 }
 
-// UpdateMember updates displayName and/or locale. Admins may update any member
-// in their family; members may update themselves (checked by the handler).
-func (s *Service) UpdateMember(ctx context.Context, actor Actor, targetID uuid.UUID, displayName, locale *string) (Member, error) {
+// UpdateMember updates displayName, phone and/or locale. Admins may update any
+// member in their family; members may update themselves (checked by the handler).
+// An empty phone string clears the saved number.
+func (s *Service) UpdateMember(ctx context.Context, actor Actor, targetID uuid.UUID, displayName, locale, phone *string) (Member, error) {
 	var fields []apperr.FieldError
-	var newName, newLocale string
+	var newName, newLocale, newPhone string
 	if displayName != nil {
 		v := *displayName
 		n, e := validName("displayName", v)
@@ -453,6 +454,13 @@ func (s *Service) UpdateMember(ctx context.Context, actor Actor, targetID uuid.U
 			fields = append(fields, e.Fields...)
 		}
 		newLocale = l
+	}
+	if phone != nil {
+		p, e := validPhone("phone", *phone)
+		if e != nil {
+			fields = append(fields, e.Fields...)
+		}
+		newPhone = p
 	}
 	if len(fields) > 0 {
 		return Member{}, apperr.Validation(fields...)
@@ -483,10 +491,14 @@ func (s *Service) UpdateMember(ctx context.Context, actor Actor, targetID uuid.U
 		m.Locale = newLocale
 		changed = append(changed, "locale")
 	}
+	if phone != nil {
+		m.Phone = newPhone
+		changed = append(changed, "phone")
+	}
 	if len(changed) == 0 {
 		return m, nil
 	}
-	if _, err := tx.Exec(ctx, `UPDATE members SET display_name = $1, locale = $2 WHERE id = $3`, m.DisplayName, m.Locale, m.ID); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE members SET display_name = $1, locale = $2, phone = $3 WHERE id = $4`, m.DisplayName, m.Locale, m.Phone, m.ID); err != nil {
 		return Member{}, err
 	}
 	version, err := bumpFamilyVersion(ctx, tx, actor.FamilyID)

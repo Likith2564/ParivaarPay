@@ -51,14 +51,16 @@
     <!-- Join flow -->
     <string name="join_title_protected">माँ के रूप में जुड़ें</string>
     <string name="join_title_approver">मददगार के रूप में जुड़ें</string>
+    <string name="join_title">अपने परिवार से जुड़ें</string>
     <string name="join_instructions">एडमिन के फ़ोन पर दिखा आमंत्रण QR स्कैन करें, या आमंत्रण लिंक पेस्ट करें।</string>
     <string name="btn_scan_invite">आमंत्रण QR स्कैन करें</string>
     <string name="field_invite_link">आमंत्रण लिंक या कोड</string>
     <string name="field_display_name">आपका नाम</string>
     <string name="btn_join_family">परिवार में जुड़ें</string>
     <string name="joining">जुड़ रहे हैं…</string>
-    <string name="validation_invite_invalid">सही आमंत्रण लिंक या कोड लिखें</string>
+    <string name="validation_invite_recovery_code">यह रिकवरी कोड है, माँ का आमंत्रण नहीं। एडमिन से माँ का आमंत्रण लिंक/QR शेयर कराने को कहें।</string>
     <string name="validation_display_name_required">नाम लिखें</string>
+    <string name="validation_phone_invalid">7–15 अंकों का फ़ोन नंबर दर्ज करें; शुरुआत में + लगा सकते हैं।</string>
 
     <!-- Pending confirmation (F-FAM-03) -->
     <string name="pending_title">पुष्टि का इंतज़ार है</string>
@@ -122,6 +124,9 @@
     <string name="maa_paid_time_label">समय</string>
     <string name="maa_paid_spoken">पैसे भेज दिए गए हैं</string>
     <string name="maa_paid_done">हो गया</string>
+    <string name="maa_paid_copy_receipt">रसीद कॉपी करें</string>
+    <string name="maa_paid_share_receipt">रसीद साझा करें</string>
+    <string name="maa_paid_receipt_text">भुगतान हो गया। ₹%1$s %2$s को भुगतान किया गया। %3$s ने भुगतान किया। संदर्भ (UTR): %4$s। समय: %5$s।</string>
 
     <!-- Not paid screen (F-CONF-05) -->
     <string name="maa_not_paid_title">भुगतान नहीं हुआ</string>
@@ -194,6 +199,7 @@
     <string name="btn_confirm_unsure">पक्का नहीं पता</string>
     <string name="confirm_dialog_title">क्या भुगतान हो गया?</string>
     <string name="confirm_dialog_body">UPI ऐप ने साफ़ नतीजा नहीं दिया। कृपया जाँच कर पुष्टि करें।</string>
+    <string name="confirm_txn_ref_hint">UPI रेफ़ / UTR (वैकल्पिक)</string>
     <string name="decline_dialog_title">आप क्यों मना कर रहे हैं?</string>
     <string name="decline_note_hint">नोट (वैकल्पिक)</string>
     <string name="btn_submit_decline">अनुरोध मना करें</string>
@@ -302,4 +308,126 @@
     <string name="family_rules_title">परिवार के नियम</string>
     <string name="or_divider">या</string>
     <string name="request_paid_by">%1$s ने भुगतान किया</string>
+    <string name="maa_safety_title">रुकिए! सावधान रहिए, माँ।</string>
+    <string name="maa_safety_body_call">क्या आप किसी अनजान व्यक्ति से फ़ोन पर बात कर रही हैं? पुलिस और बैंक कभी फ़ोन पर पैसे नहीं माँगते।</string>
+    <string name="maa_safety_body_screen">हो सकता है कोई आपकी स्क्रीन देख रहा हो। अपनी स्क्रीन या PIN किसी को न दें।</string>
+    <string name="maa_safety_call_admin">फ़ोन रखें और %1$s को कॉल करें</string>
+    <string name="maa_safety_call_family">फ़ोन रखें और परिवार को कॉल करें</string>
+    <string name="maa_safety_im_safe">मैं सुरक्षित हूँ</string>
+    <!-- Family navigation -->
+    <string name="family_shops_tab">दुकानें</string>
+    <string name="family_alerts_tab">अलर्ट</string>
+    <string name="family_settings_cd">सेटिंग्स</string>
+    <string name="family_settings_title">सेटिंग्स</string>
+    <string name="family_rules_edit">नियम बदलें</string>
+    <string name="family_rules_cosign">%1$s से ऊपर दूसरे की मंज़ूरी</string>
+    <string name="family_rules_code_word">परिवार का गुप्त शब्द: %1$s</string>
+    <string name="family_rules_code_word_none">कोई गुप्त शब्द तय नहीं है</string>
+    <string name="family_member_joined">जुड़े %1$s</string>
+
+    <!-- Member management -->
+    <string name="btn_edit">बदलें</string>
+    <string name="btn_save">सहेजें</string>
+    <string name="btn_remove">हटाएँ</string>
+    <string name="rename_member_title">परिवार के सदस्य की जानकारी बदलें</string>
+    <string name="field_member_name">नाम</string>
+    <string name="field_member_phone">फ़ोन नंबर (वैकल्पिक)</string>
+    <string name="member_phone_help">परिवार में कॉल करने पर यह सिर्फ़ फ़ोन डायलर खोलने के लिए इस्तेमाल होगा। ज़रूरत हो तो देश का कोड जोड़ें।</string>
+    <string name="remove_member_title">%1$s को हटाएँ?</string>
+    <string name="remove_member_body">%1$s के फ़ोन से इस परिवार की पहुँच हट जाएगी।</string>
+    <string name="btn_remove_member">सदस्य हटाएँ</string>
+
+    <!-- Rules editor -->
+    <string name="rules_title">परिवार के नियम</string>
+    <string name="rules_subtitle">माँ के भुगतान पर लागू सीमाएँ।</string>
+    <string name="rules_max_label">एक भुगतान की अधिकतम राशि (₹)</string>
+    <string name="rules_max_help">इससे ज़्यादा राशि माँ के फ़ोन पर रोक दी जाएगी।</string>
+    <string name="rules_cosign_label">इससे ऊपर दूसरे की मंज़ूरी (₹) (वैकल्पिक)</string>
+    <string name="rules_cosign_help">दूसरी मंज़ूरी बंद करने के लिए खाली छोड़ें।</string>
+    <string name="rules_codeword_label">परिवार का गुप्त शब्द (वैकल्पिक)</string>
+    <string name="rules_codeword_help">एक गुप्त शब्द जो सिर्फ़ आपका परिवार जानता है। अगर कोई कॉल पर खुद को परिवार का बताए, तो माँ से यह शब्द पूछने को कहें।</string>
+    <string name="rules_save">नियम सहेजें</string>
+    <string name="rules_saved">परिवार के नियम सहेजे गए</string>
+    <string name="validation_rules_max_invalid">कम से कम ₹1 की सही राशि लिखें</string>
+    <string name="validation_rules_cosign_invalid">कम से कम ₹1 की सही राशि लिखें, या खाली छोड़ें</string>
+    <string name="validation_rules_hint_too_long">गुप्त शब्द 100 अक्षरों से छोटा रखें</string>
+    <string name="validation_shop_invalid_vpa">name@bank जैसा UPI ID लिखें</string>
+
+    <!-- Shops management -->
+    <string name="shops_family_title">सहेजी गई दुकानें</string>
+    <string name="shops_family_subtitle">जिन दुकानों पर माँ एक टैप में भुगतान कर सकती हैं।</string>
+    <string name="shops_for">%1$s के लिए</string>
+    <string name="shops_empty_family">अभी कोई दुकान सहेजी नहीं गई है। नियमित दुकान जोड़ें ताकि माँ बिना स्कैन किए भुगतान कर सकें।</string>
+    <string name="btn_add_shop">दुकान जोड़ें</string>
+    <string name="shops_add_title">दुकान जोड़ें</string>
+    <string name="shops_edit_title">दुकान बदलें</string>
+    <string name="field_shop_vpa">UPI ID (जैसे name@bank)</string>
+    <string name="field_shop_payee_name">भुगतान में दिखने वाला दुकान का नाम (वैकल्पिक)</string>
+    <string name="field_shop_local_label">माँ जिस नाम से बुलाती हैं (वैकल्पिक)</string>
+    <string name="field_shop_merchant">यह दुकान या व्यवसाय है</string>
+    <string name="field_shop_for">किसके लिए सहेजें</string>
+    <string name="btn_save_shop">दुकान सहेजें</string>
+    <string name="delete_shop_title">यह दुकान हटाएँ?</string>
+    <string name="delete_shop_body">%1$s अब माँ की सहेजी गई दुकानों में नहीं दिखेगी।</string>
+
+    <!-- Safety alerts -->
+    <string name="safety_alerts_title">सुरक्षा अलर्ट</string>
+    <string name="safety_alerts_subtitle">माँ के फ़ोन से संकेत, जब कुछ जोखिम भरा लगे।</string>
+    <string name="safety_empty">अभी कोई सुरक्षा अलर्ट नहीं है।</string>
+    <string name="safety_kind_PAYMENT_APP_DURING_RISKY_CALL">जोखिम भरी कॉल के दौरान पेमेंट ऐप खुला</string>
+    <string name="safety_kind_SCREEN_SHARE_DETECTED">स्क्रीन शेयर करने वाला ऐप खुला</string>
+    <string name="safety_kind_UNKNOWN_CALL_LONG">अनजान नंबर से लंबी कॉल</string>
+    <string name="safety_kind_OTHER">सुरक्षा अलर्ट</string>
+    <string name="safety_event_detail_call">अनजान नंबर से %1$d मिनट की कॉल</string>
+    <string name="safety_event_detail_app">ऐप: %1$s</string>
+    <string name="safety_event_ack">सुरक्षित बताएँ</string>
+    <string name="safety_event_acked">%1$s ने सुरक्षित बताया</string>
+    <string name="safety_event_acked_plain">सुरक्षित बताया गया</string>
+
+    <!-- Fraud report -->
+    <string name="btn_report_fraud">धोखाधड़ी की रिपोर्ट करें</string>
+    <string name="fraud_title">धोखाधड़ी की रिपोर्ट करें</string>
+    <string name="fraud_subtitle">तुरंत साइबर हेल्पलाइन पर कॉल करें। पहले कुछ घंटे सबसे ज़रूरी हैं।</string>
+    <string name="btn_call_1930">1930 पर कॉल करें (साइबर हेल्पलाइन)</string>
+    <string name="fraud_call_hint">यह डायलर खोलता है। साइबर हेल्पलाइन से बात करने के लिए कॉल दबाएँ।</string>
+    <string name="fraud_summary_title">बताने के लिए भुगतान का विवरण</string>
+    <string name="fraud_summary_amount">राशि: %1$s</string>
+    <string name="fraud_summary_time">भुगतान समय: %1$s</string>
+    <string name="fraud_summary_utr">UTR: %1$s</string>
+    <string name="fraud_summary_vpa">प्राप्तकर्ता UPI ID: %1$s</string>
+    <string name="fraud_summary_payee">प्राप्तकर्ता: %1$s</string>
+    <string name="fraud_summary_app">बैंक / UPI ऐप: %1$s</string>
+    <string name="fraud_summary_alert">अलर्ट: %1$s</string>
+    <string name="fraud_summary_member">सदस्य: %1$s</string>
+    <string name="fraud_summary_not_available">उपलब्ध नहीं</string>
+    <string name="btn_copy_summary">विवरण कॉपी करें</string>
+    <string name="btn_open_cyber_portal">cybercrime.gov.in खोलें</string>
+    <string name="btn_log_report">रिपोर्ट परिवार में सहेजें</string>
+    <string name="fraud_logged">धोखाधड़ी की रिपोर्ट सहेजी गई। आपका परिवार इसे देख सकता है।</string>
+    <string name="fraud_time_since">भुगतान के बाद समय: %1$s</string>
+    <string name="fraud_time_since_alert">अलर्ट के बाद समय: %1$s</string>
+    <string name="duration_hm">%1$d घं %2$d मि</string>
+    <string name="duration_ms">%1$d मि %2$d से</string>
+    <string name="fraud_help">1930 पर कॉल करने के बाद अपने बैंक और परिवार को भी बताएँ।</string>
+
+    <!-- Settings -->
+    <string name="settings_title">सेटिंग्स</string>
+    <string name="settings_account_title">आपका खाता</string>
+    <string name="settings_name_label">नाम: %1$s</string>
+    <string name="settings_role_label">भूमिका: %1$s</string>
+    <string name="settings_language_title">आपकी भाषा</string>
+    <string name="settings_language_help">यह इस फ़ोन पर आपके खाते पर लागू होती है।</string>
+    <string name="settings_notifications_title">सूचनाएँ</string>
+    <string name="settings_notifications_help">नए भुगतान अनुरोध और सुरक्षा अलर्ट की सूचना पाएँ।</string>
+    <string name="settings_allow_notifications">फ़ोन सूचनाएँ चालू करें</string>
+    <string name="settings_upi_title">UPI ऐप</string>
+    <string name="settings_upi_current">मौजूदा UPI ऐप: %1$s</string>
+    <string name="settings_upi_none">इस फ़ोन पर कोई UPI ऐप नहीं मिला</string>
+    <string name="settings_upi_help">Android हर बार पूछता है कि कौन सा UPI ऐप इस्तेमाल करना है। हमेशा एक ही चुनें ताकि वह याद रहे।</string>
+    <string name="settings_recovery_title">रिकवरी कोड</string>
+    <string name="settings_recovery_help">रिकवरी कोड परिवार बनते समय एक बार दिखाया गया था। एडमिन फ़ोन को नए फ़ोन पर ले जाने के लिए इसकी ज़रूरत होती है। इसे कहीं सुरक्षित लिखकर रखें — ऐप इसे दोबारा नहीं दिखा सकता।</string>
+    <string name="settings_about_title">परिवारपे के बारे में</string>
+    <string name="settings_about_help">संस्करण %1$s। परिवारपे कभी पैसा, UPI PIN या बैंक खाते नहीं संभालता। भुगतान हमेशा आपके UPI ऐप में होता है।</string>
+    <string name="settings_language_saved">भाषा बदल गई</string>
+    <string name="settings_saved">सहेजा गया</string>
 </resources>
