@@ -733,5 +733,9 @@ class MaaViewModel(
         container.platform.speak(text, container.session.locale ?: "en")
     }
 
+    fun resultFeedback(paid: Boolean) {
+        container.platform.resultFeedback(paid)
+    }
+
     fun hasRedRisk(request: PaymentRequest?): Boolean = request?.riskLevel == RiskLevels.RED
 }

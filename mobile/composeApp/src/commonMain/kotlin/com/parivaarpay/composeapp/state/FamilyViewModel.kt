@@ -649,6 +649,10 @@ class FamilyViewModel(
 
     fun formatTime(isoTimestamp: String): String = container.platform.formatTime(isoTimestamp)
 
+    fun formatClockTime(isoTimestamp: String): String = container.platform.formatClockTime(isoTimestamp)
+
+    fun dayOffsetFromToday(isoTimestamp: String): Int? = container.platform.dayOffsetFromToday(isoTimestamp)
+
     fun memberName(id: String?): String {
         if (id == null) return ""
         return FamilyLookup.member(_state.value.family, id)?.displayName ?: ""

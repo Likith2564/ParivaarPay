@@ -6,9 +6,17 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.ContactsContract
+import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.core.content.ContextCompat
@@ -244,6 +252,20 @@ class AndroidPlatformServices(
         }
     }
 
+    override fun formatClockTime(isoTimestamp: String): String {
+        return try {
+            val instant = Instant.parse(isoTimestamp)
+            val locale = when {
+                (session.locale ?: "en").startsWith("hi") -> Locale("hi", "IN")
+                (session.locale ?: "en").startsWith("kn") -> Locale("kn", "IN")
+                else -> Locale.ENGLISH
+            }
+            DateTimeFormatter.ofPattern("h:mm a", locale).format(instant.atZone(ZoneId.systemDefault()))
+        } catch (e: Exception) {
+            formatTime(isoTimestamp)
+        }
+    }
+
     override fun nowMillis(): Long = System.currentTimeMillis()
 
     override fun isoMillis(isoTimestamp: String): Long? {
@@ -264,6 +286,56 @@ class AndroidPlatformServices(
             DateTimeFormatter.ofPattern("EEEE, d MMM", locale).format(LocalDate.now())
         } catch (e: Exception) {
             ""
+        }
+    }
+
+    override fun reduceMotion(): Boolean {
+        return try {
+            Settings.Global.getFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    override fun dayOffsetFromToday(isoTimestamp: String): Int? {
+        return try {
+            val zone = ZoneId.systemDefault()
+            val date = Instant.parse(isoTimestamp).atZone(zone).toLocalDate()
+            val diff = java.time.temporal.ChronoUnit.DAYS.between(date, LocalDate.now(zone)).toInt()
+            if (diff == 0 || diff == 1) diff else null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    override fun resultFeedback(paid: Boolean) {
+        try {
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                app.getSystemService(VibratorManager::class.java)?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                app.getSystemService(Vibrator::class.java)
+            }
+            if (vibrator?.hasVibrator() == true) {
+                val timings = if (paid) longArrayOf(0, 120, 70, 140) else longArrayOf(0, 220, 110, 220)
+                vibrator.vibrate(VibrationEffect.createWaveform(timings, -1))
+            }
+        } catch (e: Exception) {
+            // Vibration is best-effort; never block the result screen.
+        }
+        try {
+            val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80)
+            val type = if (paid) ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_NACK
+            tone.startTone(type, 350)
+            Handler(Looper.getMainLooper()).postDelayed({
+                try {
+                    tone.release()
+                } catch (e: Exception) {
+                    // ignore
+                }
+            }, 650L)
+        } catch (e: Exception) {
+            // Sound is best-effort; speech still announces the result.
         }
     }
 

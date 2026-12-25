@@ -3,22 +3,31 @@
 package com.parivaarpay.composeapp.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -65,6 +74,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -129,6 +139,7 @@ import com.parivaarpay.composeapp.theme.InfoBlueBg
 import com.parivaarpay.composeapp.theme.InfoBlueBorder
 import com.parivaarpay.composeapp.theme.InfoBlueText
 import com.parivaarpay.composeapp.theme.LocalMaaMode
+import com.parivaarpay.composeapp.theme.LocalReduceMotion
 import com.parivaarpay.composeapp.theme.ParivaarType
 import com.parivaarpay.composeapp.theme.RiskGreenText
 import com.parivaarpay.composeapp.theme.RiskRedBg
@@ -168,6 +179,64 @@ val screenHPad: Dp
 /** Minimum touch target for the active mode. */
 val touchTarget: Dp
     @Composable @ReadOnlyComposable get() = if (LocalMaaMode.current) 64.dp else 52.dp
+
+// ---------------------------------------------------------------------------
+// Motion & interaction helpers (UI plan: calm, short, never blocks taps)
+// ---------------------------------------------------------------------------
+
+const val ScreenTransitionMillis = 280
+
+/** Short horizontal slide + fade for screen changes; reversed when going back. */
+fun screenTransitionSpec(forward: Boolean, reduceMotion: Boolean): ContentTransform {
+    if (reduceMotion) return fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+    val enter = fadeIn(tween(ScreenTransitionMillis)) +
+        slideInHorizontally(tween(ScreenTransitionMillis)) { full ->
+            if (forward) full / 4 else -(full / 4)
+        }
+    val exit = fadeOut(tween(ScreenTransitionMillis)) +
+        slideOutHorizontally(tween(ScreenTransitionMillis)) { full ->
+            if (forward) -(full / 4) else full / 4
+        }
+    return enter togetherWith exit
+}
+
+/** 0.97 press scale for cards/buttons; skipped when system animations are removed. */
+@Composable
+fun Modifier.pressScale(interactionSource: InteractionSource, enabled: Boolean = true): Modifier {
+    if (!enabled || LocalReduceMotion.current) return this
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = tween(100),
+        label = "pressScale",
+    )
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/** Fades/expands a list row when it first appears; pair with animateContentSize on list cards. */
+@Composable
+fun AnimatedListRow(itemKey: Any?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    if (LocalReduceMotion.current) {
+        key(itemKey) {
+            Box(modifier) { content() }
+        }
+    } else {
+        key(itemKey) {
+            var shown by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { shown = true }
+            AnimatedVisibility(
+                visible = shown,
+                enter = fadeIn(tween(180)) + expandVertically(tween(220)),
+                exit = fadeOut(tween(120)) + shrinkVertically(tween(160)),
+            ) {
+                Box(modifier) { content() }
+            }
+        }
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Loading / splash
@@ -465,11 +534,22 @@ fun AppTopBar(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (onBack != null) {
+            val backInteraction = remember { MutableInteractionSource() }
+            val haptics = LocalHapticFeedback.current
             Box(
                 modifier = Modifier
                     .sizeIn(minWidth = touch, minHeight = touch)
+                    .pressScale(backInteraction)
                     .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onBack)
+                    .clickable(
+                        interactionSource = backInteraction,
+                        indication = LocalIndication.current,
+                        role = Role.Button,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onBack()
+                        },
+                    )
                     .semantics { contentDescription = backDescription ?: "" },
                 contentAlignment = Alignment.Center,
             ) {
@@ -557,11 +637,22 @@ fun CircleIconSurface(
     } else {
         Modifier
     }
+    val interactionSource = remember { MutableInteractionSource() }
+    val haptics = LocalHapticFeedback.current
     Box(
         modifier = modifier
             .sizeIn(minWidth = touch, minHeight = touch)
+            .pressScale(interactionSource)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                role = Role.Button,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
+            )
             .then(semanticsModifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -694,6 +785,7 @@ fun ParivaarButton(
     val height = minHeight ?: if (isMaa) 64.dp else 52.dp
     val shape = RoundedCornerShape(radius ?: ButtonRadius)
     val haptics = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
     val interactive = enabled && !isLoading
     val outlined = borderColor != null
     Button(
@@ -702,7 +794,7 @@ fun ParivaarButton(
             onClick()
         },
         enabled = interactive,
-        modifier = modifier.heightIn(min = height),
+        modifier = modifier.heightIn(min = height).pressScale(interactionSource, enabled = interactive),
         shape = shape,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
         border = borderColor?.let { BorderStroke(1.dp, it) },
@@ -713,6 +805,7 @@ fun ParivaarButton(
             disabledContentColor = TextTertiary,
         ),
         elevation = null,
+        interactionSource = interactionSource,
     ) {
         if (isLoading) {
             CircularProgressIndicator(
@@ -821,10 +914,16 @@ fun TextLinkButton(
     enabled: Boolean = true,
     color: Color = BrandEmerald700,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val haptics = LocalHapticFeedback.current
     TextButton(
-        onClick = onClick,
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
         enabled = enabled,
-        modifier = modifier.heightIn(min = touchTarget),
+        modifier = modifier.heightIn(min = touchTarget).pressScale(interactionSource, enabled = enabled),
+        interactionSource = interactionSource,
     ) {
         Text(
             text = text,
@@ -858,16 +957,22 @@ fun AppCard(
     val padding = contentPadding ?: 16.dp
     val border = BorderStroke(borderWidth, borderColor)
     if (onClick != null) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val haptics = LocalHapticFeedback.current
         Surface(
-            onClick = onClick,
+            onClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            },
             enabled = enabled,
-            modifier = modifier.fillMaxWidth(),
+            modifier = modifier.fillMaxWidth().pressScale(interactionSource, enabled = enabled),
             shape = shape,
             color = containerColor,
             contentColor = contentColor,
             border = border,
             shadowElevation = shadowElevation,
             tonalElevation = 0.dp,
+            interactionSource = interactionSource,
         ) {
             Box(Modifier.padding(padding)) { content() }
         }
@@ -1285,24 +1390,50 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = Tex
 
 @Composable
 fun PaidTick(modifier: Modifier = Modifier, size: Dp = 96.dp, tint: Color = BrandEmerald700) {
+    val reduceMotion = LocalReduceMotion.current
+    val progress = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) {
+            progress.snapTo(1f)
+        } else {
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(durationMillis = 420, easing = FastOutSlowInEasing))
+        }
+    }
     Canvas(modifier = modifier.size(size)) {
         drawCircle(color = tint)
         val w = this.size.width
         val stroke = w * 0.085f
-        drawLine(
-            color = Color.White,
-            start = androidx.compose.ui.geometry.Offset(w * 0.28f, w * 0.52f),
-            end = androidx.compose.ui.geometry.Offset(w * 0.44f, w * 0.68f),
-            strokeWidth = stroke,
-            cap = StrokeCap.Round,
-        )
-        drawLine(
-            color = Color.White,
-            start = androidx.compose.ui.geometry.Offset(w * 0.44f, w * 0.68f),
-            end = androidx.compose.ui.geometry.Offset(w * 0.73f, w * 0.35f),
-            strokeWidth = stroke,
-            cap = StrokeCap.Round,
-        )
+        val p = progress.value
+        val start = androidx.compose.ui.geometry.Offset(w * 0.28f, w * 0.52f)
+        val mid = androidx.compose.ui.geometry.Offset(w * 0.44f, w * 0.68f)
+        val end = androidx.compose.ui.geometry.Offset(w * 0.73f, w * 0.35f)
+        val first = (p / 0.45f).coerceIn(0f, 1f)
+        if (first > 0f) {
+            drawLine(
+                color = Color.White,
+                start = start,
+                end = androidx.compose.ui.geometry.Offset(
+                    start.x + (mid.x - start.x) * first,
+                    start.y + (mid.y - start.y) * first,
+                ),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+        }
+        val second = ((p - 0.4f) / 0.6f).coerceIn(0f, 1f)
+        if (second > 0f) {
+            drawLine(
+                color = Color.White,
+                start = mid,
+                end = androidx.compose.ui.geometry.Offset(
+                    mid.x + (end.x - mid.x) * second,
+                    mid.y + (end.y - mid.y) * second,
+                ),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+        }
     }
 }
 
@@ -1448,16 +1579,18 @@ fun KeypadKey(
     content: @Composable () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         onClick = {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onClick()
         },
-        modifier = modifier.height(height),
+        modifier = modifier.height(height).pressScale(interactionSource),
         shape = RoundedCornerShape(ButtonRadius),
         color = containerColor,
         border = BorderStroke(1.dp, BorderSubtle),
         shadowElevation = 0.dp,
+        interactionSource = interactionSource,
     ) {
         Box(contentAlignment = Alignment.Center) { content() }
     }

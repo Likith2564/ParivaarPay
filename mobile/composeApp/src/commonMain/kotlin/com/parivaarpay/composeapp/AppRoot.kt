@@ -24,6 +24,7 @@ import com.parivaarpay.composeapp.state.AppState
 import com.parivaarpay.composeapp.state.AppViewModel
 import com.parivaarpay.composeapp.state.FamilyViewModel
 import com.parivaarpay.composeapp.state.MaaViewModel
+import com.parivaarpay.composeapp.theme.LocalReduceMotion
 import com.parivaarpay.composeapp.theme.ParivaarPayTheme
 import com.parivaarpay.composeapp.theme.SurfaceCanvas
 import com.parivaarpay.composeapp.ui.AdminSetupScreen
@@ -61,7 +62,8 @@ fun AppRoot(container: AppContainer) {
         onDispose { container.platform.setInviteLinkListener(null) }
     }
     val state by appVm.state.collectAsState()
-    var splashDone by remember { mutableStateOf(false) }
+    val reduceMotion = container.platform.reduceMotion()
+    var splashDone by remember { mutableStateOf(reduceMotion) }
     val headerMarkBounds = remember { mutableStateOf<Rect?>(null) }
 
     val realtimeEnabled = state is AppState.Ready
@@ -77,11 +79,16 @@ fun AppRoot(container: AppContainer) {
         CompositionLocalProvider(
             LocalBrandMarkBounds provides headerMarkBounds,
             LocalHomeBrandMarkAlpha provides if (splashDone) 1f else 0f,
+            LocalReduceMotion provides reduceMotion,
         ) {
             AnimatedContent(
                 targetState = state,
                 transitionSpec = {
-                    fadeIn(tween(280)).togetherWith(fadeOut(tween(220)))
+                    if (reduceMotion) {
+                        fadeIn(tween(0)).togetherWith(fadeOut(tween(0)))
+                    } else {
+                        fadeIn(tween(280)).togetherWith(fadeOut(tween(220)))
+                    }
                 },
                 modifier = Modifier.fillMaxSize(),
                 label = "appStateTransition",

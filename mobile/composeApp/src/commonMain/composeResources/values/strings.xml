@@ -153,7 +153,7 @@
     <!-- Family mode -->
     <string name="family_requests_tab">Requests</string>
     <string name="family_family_tab">Family</string>
-    <string name="no_requests">No payment requests yet.</string>
+    <string name="no_requests">Nothing waiting for you</string>
     <string name="refresh">Refresh</string>
     <string name="status_pending">Waiting for approval</string>
     <string name="status_approving">Paying now</string>
@@ -359,7 +359,7 @@
     <string name="shops_family_title">Saved shops</string>
     <string name="shops_family_subtitle">Shops Maa can pay with one tap.</string>
     <string name="shops_for">For %1$s</string>
-    <string name="shops_empty_family">No shops saved yet. Add a regular shop so Maa can pay without scanning.</string>
+    <string name="shops_empty_family">Add a regular shop so Maa can pay without scanning.</string>
     <string name="btn_add_shop">Add shop</string>
     <string name="shops_add_title">Add a shop</string>
     <string name="shops_edit_title">Edit shop</string>
@@ -432,4 +432,17 @@
     <string name="settings_about_help">Version %1$s. ParivaarPay never handles money, UPI PINs, or bank accounts. Payments always happen in your UPI app.</string>
     <string name="settings_language_saved">Language changed</string>
     <string name="settings_saved">Saved</string>
+
+    <!-- UI polish pass -->
+    <string name="time_today">Today</string>
+    <string name="time_yesterday">Yesterday</string>
+    <string name="family_header_title">%1$s family</string>
+    <string name="family_rules_code_word_add">Add a family word</string>
+    <string name="family_rules_code_word_add_help">A secret word only your family knows, so a caller can\'t pretend to be family.</string>
+    <string name="role_parent_label">Parent</string>
+    <string name="btn_invite">Invite</string>
+    <string name="invite_choose_label">Choose who to invite</string>
+    <string name="maa_paid_spoken_short">Paid</string>
+    <string name="maa_not_paid_spoken_short">Not paid</string>
+    <string name="maa_waiting_do_not_pay">Do not pay again until this finishes.</string>
 </resources>

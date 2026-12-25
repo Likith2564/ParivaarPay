@@ -14,6 +14,9 @@ import androidx.compose.ui.text.font.FontFamily
 /** True while rendering the parent's (Maa) visual world. */
 val LocalMaaMode = staticCompositionLocalOf { false }
 
+/** True when the system asks apps to remove animations. */
+val LocalReduceMotion = staticCompositionLocalOf { false }
+
 /** Active script-aware brand family (Manrope / Noto Devanagari / Noto Kannada). */
 val LocalBrandFont = staticCompositionLocalOf<FontFamily> { FontFamily.Default }
 

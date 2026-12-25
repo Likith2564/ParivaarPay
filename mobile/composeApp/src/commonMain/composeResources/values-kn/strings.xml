@@ -128,7 +128,7 @@
 
     <string name="family_requests_tab">ವಿನಂತಿಗಳು</string>
     <string name="family_family_tab">ಕುಟುಂಬ</string>
-    <string name="no_requests">ಇನ್ನೂ ಪಾವತಿ ವಿನಂತಿಗಳಿಲ್ಲ.</string>
+    <string name="no_requests">ಈಗ ನಿಮಗಾಗಿ ಏನೂ ಬಾಕಿ ಇಲ್ಲ</string>
     <string name="refresh">ನವೀಕರಿಸಿ</string>
     <string name="status_pending">ಅನುಮೋದನೆಗಾಗಿ ಕಾಯುತ್ತಿದೆ</string>
     <string name="status_approving">ಪಾವತಿಸುತ್ತಿದೆ</string>
@@ -348,7 +348,7 @@
     <string name="shops_family_title">ಉಳಿಸಿದ ಅಂಗಡಿಗಳು</string>
     <string name="shops_family_subtitle">ಅಮ್ಮ ಒಂದೇ ಟ್ಯಾಪ್‌ನಲ್ಲಿ ಪಾವತಿಸಬಹುದಾದ ಅಂಗಡಿಗಳು.</string>
     <string name="shops_for">%1$s ಅವರಿಗಾಗಿ</string>
-    <string name="shops_empty_family">ಇನ್ನೂ ಯಾವುದೇ ಅಂಗಡಿ ಉಳಿಸಿಲ್ಲ. ಅಮ್ಮ ಸ್ಕ್ಯಾನ್ ಇಲ್ಲದೆ ಪಾವತಿಸಲು ನಿಯಮಿತ ಅಂಗಡಿಯನ್ನು ಸೇರಿಸಿ.</string>
+    <string name="shops_empty_family">ಅಮ್ಮ ಸ್ಕ್ಯಾನ್ ಇಲ್ಲದೆ ಪಾವತಿಸಲು ನಿಯಮಿತ ಅಂಗಡಿಯನ್ನು ಸೇರಿಸಿ.</string>
     <string name="btn_add_shop">ಅಂಗಡಿ ಸೇರಿಸಿ</string>
     <string name="shops_add_title">ಅಂಗಡಿ ಸೇರಿಸಿ</string>
     <string name="shops_edit_title">ಅಂಗಡಿ ಸಂಪಾದಿಸಿ</string>
@@ -421,4 +421,17 @@
     <string name="settings_about_help">ಆವೃತ್ತಿ %1$s. ParivaarPay ಹಣ, UPI PIN ಅಥವಾ ಬ್ಯಾಂಕ್ ಖಾತೆಗಳನ್ನು ಎಂದಿಗೂ ನಿರ್ವಹಿಸುವುದಿಲ್ಲ. ಪಾವತಿ ಯಾವಾಗಲೂ ನಿಮ್ಮ UPI ಆ್ಯಪ್‌ನಲ್ಲಿ ನಡೆಯುತ್ತದೆ.</string>
     <string name="settings_language_saved">ಭಾಷೆ ಬದಲಾಗಿದೆ</string>
     <string name="settings_saved">ಉಳಿಸಲಾಗಿದೆ</string>
+
+    <!-- UI polish pass -->
+    <string name="time_today">ಇಂದು</string>
+    <string name="time_yesterday">ನಿನ್ನೆ</string>
+    <string name="family_header_title">%1$s ಕುಟುಂಬ</string>
+    <string name="family_rules_code_word_add">ಕುಟುಂಬದ ರಹಸ್ಯ ಪದ ಸೇರಿಸಿ</string>
+    <string name="family_rules_code_word_add_help">ನಿಮ್ಮ ಕುಟುಂಬಕ್ಕೆ ಮಾತ್ರ ಗೊತ್ತಿರುವ ರಹಸ್ಯ ಪದ, ಆದ್ದರಿಂದ ಯಾರೂ ತಮ್ಮನ್ನು ಕುಟುಂಬ ಎಂದು ಹೇಳಿಕೊಳ್ಳಲಾಗದು.</string>
+    <string name="role_parent_label">ಪೋಷಕರು</string>
+    <string name="btn_invite">ಆಹ್ವಾನಿಸಿ</string>
+    <string name="invite_choose_label">ಯಾರನ್ನು ಆಹ್ವಾನಿಸಬೇಕು ಎಂದು ಆಯ್ಕೆಮಾಡಿ</string>
+    <string name="maa_paid_spoken_short">ಪಾವತಿಯಾಗಿದೆ</string>
+    <string name="maa_not_paid_spoken_short">ಪಾವತಿಯಾಗಿಲ್ಲ</string>
+    <string name="maa_waiting_do_not_pay">ಇದು ಪೂರ್ಣಗೊಳ್ಳುವವರೆಗೆ ಮತ್ತೆ ಪಾವತಿಸಬೇಡಿ.</string>
 </resources>

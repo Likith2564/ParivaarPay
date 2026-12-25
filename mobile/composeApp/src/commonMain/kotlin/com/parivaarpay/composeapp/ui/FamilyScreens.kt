@@ -3,15 +3,19 @@
 package com.parivaarpay.composeapp.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +50,7 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -68,6 +73,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,6 +85,7 @@ import com.parivaarpay.composeapp.generated.resources.*
 import com.parivaarpay.composeapp.i18n.declineReasonText
 import com.parivaarpay.composeapp.i18n.durationText
 import com.parivaarpay.composeapp.i18n.errorText
+import com.parivaarpay.composeapp.i18n.memberRoleLabel
 import com.parivaarpay.composeapp.i18n.reasonText
 import com.parivaarpay.composeapp.i18n.riskLevelText
 import com.parivaarpay.composeapp.i18n.riskPalette
@@ -100,6 +108,7 @@ import com.parivaarpay.composeapp.theme.BrandNavyDeep
 import com.parivaarpay.composeapp.theme.InfoBlueBg
 import com.parivaarpay.composeapp.theme.InfoBlueBorder
 import com.parivaarpay.composeapp.theme.InfoBlueText
+import com.parivaarpay.composeapp.theme.LocalReduceMotion
 import com.parivaarpay.composeapp.theme.ParivaarPayTheme
 import com.parivaarpay.composeapp.theme.ParivaarType
 import com.parivaarpay.composeapp.theme.RiskGreenBg
@@ -153,6 +162,7 @@ fun FamilyModeRoot(vm: FamilyViewModel) {
         }
     }
     ApplyStatusBarAppearance(darkChrome = false)
+    val reduceMotion = LocalReduceMotion.current
     ParivaarPayTheme {
         val route = when {
             state.invite != null -> "invite"
@@ -165,8 +175,10 @@ fun FamilyModeRoot(vm: FamilyViewModel) {
         AnimatedContent(
             targetState = route,
             transitionSpec = {
-                (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 26 })
-                    .togetherWith(fadeOut(tween(130)))
+                screenTransitionSpec(
+                    forward = (if (targetState == "main") 0 else 1) >= (if (initialState == "main") 0 else 1),
+                    reduceMotion = reduceMotion,
+                )
             },
             label = "familyScreen",
         ) { _ ->
@@ -191,17 +203,26 @@ fun FamilyModeRoot(vm: FamilyViewModel) {
 private fun FamilyMainScreen(state: FamilyUiState, vm: FamilyViewModel) {
     val family = state.family
     val pendingCount = state.requests.count { it.status == RequestStatuses.PENDING }
-    val me = state.me
-    val initial = me?.displayName?.firstOrNull()?.uppercase() ?: ""
+    val reduceMotion = LocalReduceMotion.current
+    val familyName = family?.family?.displayName ?: stringResource(Res.string.app_name)
 
     Column(modifier = Modifier.fillMaxSize().background(SurfaceCanvas).systemBarsPadding()) {
         BrandHeader(
             modifier = Modifier.padding(horizontal = 20.dp),
+            title = stringResource(Res.string.family_header_title, familyName),
             trailing = {
-                TextLinkButton(
-                    text = stringResource(Res.string.family_settings_cd),
+                CircleIconSurface(
                     onClick = { vm.openSettings() },
-                )
+                    contentDescription = stringResource(Res.string.family_settings_cd),
+                    size = 40.dp,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Settings,
+                        contentDescription = null,
+                        tint = TextPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             },
         )
         Column(
@@ -218,19 +239,19 @@ private fun FamilyMainScreen(state: FamilyUiState, vm: FamilyViewModel) {
                     .padding(top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    text = family?.family?.displayName ?: stringResource(Res.string.app_name),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = TextPrimary,
-                    fontWeight = FontWeight.Bold,
-                )
-                if (me != null) Text(text = "${me.displayName} · ${roleLabel(me.role)}", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                 ErrorBanner(state.errorCode)
-                when (state.tab) {
-                    FamilyTab.REQUESTS -> RequestsContent(state, vm)
-                    FamilyTab.FAMILY -> FamilyTabContent(state, vm)
-                    FamilyTab.SHOPS -> ShopsContent(state, vm)
-                    FamilyTab.SAFETY -> SafetyContent(state, vm)
+                Crossfade(
+                    targetState = state.tab,
+                    animationSpec = tween(durationMillis = if (reduceMotion) 0 else 150),
+                    label = "familyTab",
+                    modifier = Modifier.fillMaxWidth(),
+                ) { tab ->
+                    when (tab) {
+                        FamilyTab.REQUESTS -> RequestsContent(state, vm)
+                        FamilyTab.FAMILY -> FamilyTabContent(state, vm)
+                        FamilyTab.SHOPS -> ShopsContent(state, vm)
+                        FamilyTab.SAFETY -> SafetyContent(state, vm)
+                    }
                 }
             }
             FamilyBottomBar(
@@ -311,12 +332,22 @@ private fun RowScope.FamilyNavItem(
     icon: @Composable (Color) -> Unit,
 ) {
     val color = if (selected) BrandEmerald700 else TextTertiary
+    val interactionSource = remember { MutableInteractionSource() }
+    val haptics = LocalHapticFeedback.current
     Column(
         modifier = Modifier
             .weight(1f)
+            .pressScale(interactionSource)
             .clip(RoundedCornerShape(14.dp))
             .background(if (selected) BrandEmerald50 else Color.Transparent)
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
+            )
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -350,6 +381,16 @@ private fun RowScope.FamilyNavItem(
 }
 
 @Composable
+private fun requestTimeText(isoTimestamp: String, vm: FamilyViewModel): String {
+    val clock = vm.formatClockTime(isoTimestamp).ifBlank { vm.formatTime(isoTimestamp) }
+    return when (vm.dayOffsetFromToday(isoTimestamp)) {
+        0 -> "${stringResource(Res.string.time_today)}, $clock"
+        1 -> "${stringResource(Res.string.time_yesterday)}, $clock"
+        else -> vm.formatTime(isoTimestamp)
+    }
+}
+
+@Composable
 private fun RequestsContent(state: FamilyUiState, vm: FamilyViewModel) {
     if (state.loading && state.requests.isEmpty()) {
         LoadingView(message = stringResource(Res.string.loading))
@@ -358,16 +399,22 @@ private fun RequestsContent(state: FamilyUiState, vm: FamilyViewModel) {
     val pending = state.requests.filter { it.status == RequestStatuses.PENDING }
     val history = state.requests.filter { it.status != RequestStatuses.PENDING }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = Modifier.animateContentSize(tween(220)),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         if (pending.isNotEmpty()) {
             SectionLabel(stringResource(Res.string.family_needs_approval, pending.size))
             for (req in pending) {
-                PendingRequestCard(req, vm)
+                AnimatedListRow(itemKey = req.id) {
+                    PendingRequestCard(req, vm)
+                }
             }
+        } else {
+            EmptyRequestsCard()
         }
 
         if (state.requests.isEmpty()) {
-            EmptyRequestsCard()
             return@Column
         }
 
@@ -377,9 +424,11 @@ private fun RequestsContent(state: FamilyUiState, vm: FamilyViewModel) {
                 modifier = Modifier.padding(top = if (pending.isNotEmpty()) 4.dp else 0.dp),
             )
             AppCard(radius = 18.dp, contentPadding = 0.dp) {
-                Column {
+                Column(modifier = Modifier.animateContentSize(tween(220))) {
                     history.forEachIndexed { index, req ->
-                        ActivityRow(req, vm, onClick = { vm.selectRequest(req.id) })
+                        AnimatedListRow(itemKey = req.id) {
+                            ActivityRow(req, vm, onClick = { vm.selectRequest(req.id) })
+                        }
                         if (index < history.lastIndex) {
                             Hairline(Modifier.padding(horizontal = 14.dp))
                         }
@@ -445,7 +494,7 @@ private fun PendingRequestCard(req: PaymentRequest, vm: FamilyViewModel) {
                     RiskBadge(req.riskLevel)
                     Spacer(Modifier.weight(1f))
                     Text(
-                        text = vm.formatTime(req.createdAt),
+                        text = requestTimeText(req.createdAt, vm),
                         style = MaterialTheme.typography.labelSmall,
                         color = TextTertiary,
                         maxLines = 1,
@@ -539,6 +588,8 @@ private fun PendingRequestCard(req: PaymentRequest, vm: FamilyViewModel) {
 @Composable
 private fun ActivityRow(req: PaymentRequest, vm: FamilyViewModel, onClick: () -> Unit) {
     val palette = statusPalette(req.status)
+    val interactionSource = remember { MutableInteractionSource() }
+    val haptics = LocalHapticFeedback.current
     val icon = when (req.status) {
         RequestStatuses.PAID -> Icons.Filled.Check
         RequestStatuses.FAILED, RequestStatuses.DECLINED -> Icons.Filled.Close
@@ -546,7 +597,15 @@ private fun ActivityRow(req: PaymentRequest, vm: FamilyViewModel, onClick: () ->
         RequestStatuses.PENDING, RequestStatuses.APPROVING -> Icons.Filled.Info
         else -> Icons.Filled.Close
     }
-    Surface(onClick = onClick, color = Color.Transparent, modifier = Modifier.fillMaxWidth()) {
+    Surface(
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
+        color = Color.Transparent,
+        modifier = Modifier.fillMaxWidth().pressScale(interactionSource),
+        interactionSource = interactionSource,
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -586,7 +645,7 @@ private fun ActivityRow(req: PaymentRequest, vm: FamilyViewModel, onClick: () ->
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = vm.formatTime(req.createdAt),
+                    text = requestTimeText(req.createdAt, vm),
                     style = MaterialTheme.typography.labelSmall,
                     color = TextTertiary,
                     maxLines = 1,
@@ -599,16 +658,21 @@ private fun ActivityRow(req: PaymentRequest, vm: FamilyViewModel, onClick: () ->
 @Composable
 private fun FamilyTabContent(state: FamilyUiState, vm: FamilyViewModel) {
     val family = state.family
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (family != null) {
-            AppCard(
-                radius = 18.dp,
-                contentPadding = 16.dp,
-                containerColor = BrandEmerald50,
-                borderColor = BrandEmerald100,
-                onClick = if (vm.isAdmin()) ({ vm.openRules() }) else null,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    var invitePickerOpen by remember { mutableStateOf(false) }
+    var actionMember by remember { mutableStateOf<Member?>(null) }
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.animateContentSize(tween(220)),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (family != null) {
+                AppCard(
+                    radius = 18.dp,
+                    contentPadding = 16.dp,
+                    containerColor = BrandEmerald50,
+                    borderColor = BrandEmerald100,
+                    onClick = if (vm.isAdmin()) ({ vm.openRules() }) else null,
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -645,80 +709,186 @@ private fun FamilyTabContent(state: FamilyUiState, vm: FamilyViewModel) {
                                 )
                             }
                             val codeWord = family.rules.codeWordHint
-                            Text(
-                                text = if (!codeWord.isNullOrBlank()) {
-                                    stringResource(Res.string.family_rules_code_word, codeWord)
-                                } else {
-                                    stringResource(Res.string.family_rules_code_word_none)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = BrandEmerald900.copy(alpha = 0.74f),
-                            )
+                            if (!codeWord.isNullOrBlank()) {
+                                Text(
+                                    text = stringResource(Res.string.family_rules_code_word, codeWord),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = BrandEmerald900.copy(alpha = 0.74f),
+                                )
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = stringResource(Res.string.family_rules_code_word_add),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = BrandEmerald900,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = stringResource(Res.string.family_rules_code_word_add_help),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = BrandEmerald900.copy(alpha = 0.74f),
+                                    )
+                                }
+                            }
                         }
                     }
-                    if (vm.isAdmin()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.family_rules_edit),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = BrandEmerald700,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = null,
-                                tint = BrandEmerald700,
-                                modifier = Modifier.size(16.dp),
-                            )
+                }
+            }
+            ErrorBanner(state.actionErrorCode)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SectionLabel(
+                    text = stringResource(Res.string.family_members_title),
+                    modifier = Modifier.weight(1f).padding(top = 2.dp),
+                )
+                if (vm.isAdmin()) {
+                    TextLinkButton(
+                        text = stringResource(Res.string.btn_invite),
+                        onClick = { invitePickerOpen = true },
+                        enabled = !state.inviteBusy,
+                    )
+                }
+            }
+            val members = family?.members.orEmpty()
+            if (members.isNotEmpty()) {
+                AppCard(radius = 18.dp, contentPadding = 0.dp) {
+                    Column(modifier = Modifier.animateContentSize(tween(220))) {
+                        members.forEachIndexed { index, member ->
+                            AnimatedListRow(itemKey = member.id) {
+                                MemberRow(member, state, vm, onClick = { actionMember = member })
+                            }
+                            if (index < members.lastIndex) {
+                                Hairline(Modifier.padding(horizontal = 14.dp))
+                            }
                         }
                     }
                 }
             }
         }
-        ErrorBanner(state.actionErrorCode)
-        SectionLabel(
-            text = stringResource(Res.string.family_members_title),
-            modifier = Modifier.padding(top = 2.dp),
-        )
-        val members = family?.members.orEmpty()
-        if (members.isNotEmpty()) {
-            AppCard(radius = 18.dp, contentPadding = 0.dp) {
-                Column {
-                    members.forEachIndexed { index, member ->
-                        MemberRow(member, state, vm)
-                        if (index < members.lastIndex) {
-                            Hairline(Modifier.padding(horizontal = 14.dp))
-                        }
-                    }
-                }
-            }
-        }
-        if (vm.isAdmin()) {
-            ErrorBanner(state.inviteErrorCode)
-            if (state.inviteBusy) {
-                LoadingView(message = stringResource(Res.string.please_wait))
-            } else {
-                Column(
-                    modifier = Modifier.padding(top = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
+    }
+    if (invitePickerOpen) {
+        InvitePickerDialog(state, vm, onDismiss = { invitePickerOpen = false })
+    }
+    val selected = actionMember
+    if (selected != null) {
+        MemberActionsDialog(selected, state, vm, onDismiss = { actionMember = null })
+    }
+}
+
+@Composable
+private fun InvitePickerDialog(state: FamilyUiState, vm: FamilyViewModel, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = { if (!state.inviteBusy) onDismiss() },
+        containerColor = SurfaceCard,
+        shape = RoundedCornerShape(CardRadius),
+        title = {
+            Text(
+                text = stringResource(Res.string.btn_invite),
+                style = MaterialTheme.typography.titleLarge,
+                color = TextPrimary,
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(Res.string.invite_choose_label),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                )
+                if (state.inviteBusy) {
+                    LoadingView(message = stringResource(Res.string.please_wait))
+                } else {
                     PrimaryButton(
                         text = stringResource(Res.string.btn_invite_approver),
                         onClick = { vm.createInvite(Roles.APPROVER) },
                         enabled = !state.inviteBusy,
+                        minHeight = 48.dp,
                     )
                     SecondaryButton(
                         text = stringResource(Res.string.btn_invite_protected),
                         onClick = { vm.createInvite(Roles.PROTECTED) },
                         enabled = !state.inviteBusy,
+                        minHeight = 48.dp,
+                    )
+                }
+                ErrorBanner(state.inviteErrorCode)
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextLinkButton(
+                text = stringResource(Res.string.cancel),
+                onClick = onDismiss,
+                enabled = !state.inviteBusy,
+                color = TextSecondary,
+            )
+        },
+    )
+}
+
+@Composable
+private fun MemberActionsDialog(member: Member, state: FamilyUiState, vm: FamilyViewModel, onDismiss: () -> Unit) {
+    val canEdit = member.status != MemberStatuses.REMOVED &&
+        (member.id == state.me?.id && state.me?.status == MemberStatuses.ACTIVE || vm.isAdmin())
+    val canRemove = vm.isAdmin() && member.id != state.me?.id && member.status != MemberStatuses.REMOVED
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceCard,
+        shape = RoundedCornerShape(CardRadius),
+        title = {
+            Text(
+                text = member.displayName,
+                style = MaterialTheme.typography.titleLarge,
+                color = TextPrimary,
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = memberRoleLabel(member.role),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                )
+                if (canEdit) {
+                    SecondaryButton(
+                        text = stringResource(Res.string.btn_edit),
+                        onClick = {
+                            onDismiss()
+                            vm.openRenameMember(member)
+                        },
+                        enabled = !state.memberBusy,
+                        minHeight = 48.dp,
+                    )
+                }
+                if (canRemove) {
+                    SecondaryButton(
+                        text = stringResource(Res.string.btn_remove),
+                        onClick = {
+                            onDismiss()
+                            vm.openRemoveMember(member)
+                        },
+                        enabled = !state.memberBusy,
+                        contentColor = RiskRedText,
+                        minHeight = 48.dp,
                     )
                 }
             }
-        }
-    }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextLinkButton(
+                text = stringResource(Res.string.cancel),
+                onClick = onDismiss,
+                enabled = !state.memberBusy,
+                color = TextSecondary,
+            )
+        },
+    )
 }
 
 @Composable
@@ -729,12 +899,35 @@ private fun roleColors(role: String): Triple<Color, Color, Color> = when (role) 
 }
 
 @Composable
-private fun MemberRow(member: Member, state: FamilyUiState, vm: FamilyViewModel) {
+private fun MemberRow(member: Member, state: FamilyUiState, vm: FamilyViewModel, onClick: () -> Unit) {
     val pending = member.status == MemberStatuses.PENDING_CONFIRMATION
     val colors = roleColors(member.role)
     val initial = member.displayName.firstOrNull()?.uppercase() ?: ""
+    val canEdit = member.status != MemberStatuses.REMOVED &&
+        (member.id == state.me?.id && state.me?.status == MemberStatuses.ACTIVE || vm.isAdmin())
+    val canRemove = vm.isAdmin() && member.id != state.me?.id && member.status != MemberStatuses.REMOVED
+    val actionable = canEdit || canRemove
+    val interactionSource = remember { MutableInteractionSource() }
+    val haptics = LocalHapticFeedback.current
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressScale(interactionSource, enabled = actionable)
+            .then(
+                if (actionable) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = LocalIndication.current,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onClick()
+                        },
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
@@ -767,7 +960,7 @@ private fun MemberRow(member: Member, state: FamilyUiState, vm: FamilyViewModel)
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = roleLabel(member.role),
+                    text = memberRoleLabel(member.role),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                 )
@@ -789,35 +982,6 @@ private fun MemberRow(member: Member, state: FamilyUiState, vm: FamilyViewModel)
                 minHeight = 48.dp,
                 icon = Icons.Filled.Check,
             )
-        }
-        val canEdit = member.status != MemberStatuses.REMOVED &&
-            (member.id == state.me?.id && state.me?.status == MemberStatuses.ACTIVE || vm.isAdmin())
-        val canRemove = vm.isAdmin() && member.id != state.me?.id && member.status != MemberStatuses.REMOVED
-        if (canEdit || canRemove) {
-            Row(
-                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (canEdit) {
-                    SecondaryButton(
-                        text = stringResource(Res.string.btn_edit),
-                        onClick = { vm.openRenameMember(member) },
-                        enabled = !state.memberBusy,
-                        minHeight = 48.dp,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    )
-                }
-                if (canRemove) {
-                    SecondaryButton(
-                        text = stringResource(Res.string.btn_remove),
-                        onClick = { vm.openRemoveMember(member) },
-                        enabled = !state.memberBusy,
-                        contentColor = RiskRedText,
-                        minHeight = 48.dp,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    )
-                }
-            }
         }
     }
 }
@@ -1418,6 +1582,7 @@ private fun ColumnScope.ApprovalActions(
                 text = stringResource(Res.string.btn_pay_with_upi),
                 onClick = { vm.payWithUpi() },
                 enabled = !state.busy,
+                isLoading = state.busy,
                 icon = Icons.AutoMirrored.Filled.ArrowForward,
             )
             Row(
@@ -1428,6 +1593,7 @@ private fun ColumnScope.ApprovalActions(
                     text = stringResource(Res.string.btn_call_maa, requesterName),
                     onClick = { vm.callRequester() },
                     icon = Icons.Filled.Call,
+                    enabled = !state.busy,
                     minHeight = 48.dp,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
@@ -1675,7 +1841,7 @@ private fun ShopsContent(state: FamilyUiState, vm: FamilyViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         FamilySectionHeader(
             title = stringResource(Res.string.shops_family_title),
-            subtitle = stringResource(Res.string.shops_family_subtitle),
+            subtitle = null,
         )
         ErrorBanner(state.shopsErrorCode)
         when {
@@ -1687,7 +1853,7 @@ private fun ShopsContent(state: FamilyUiState, vm: FamilyViewModel) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Surface(shape = CircleShape, color = SurfaceSubtle, modifier = Modifier.size(54.dp)) {
                             Box(contentAlignment = Alignment.Center) {
@@ -1700,28 +1866,38 @@ private fun ShopsContent(state: FamilyUiState, vm: FamilyViewModel) {
                             color = TextSecondary,
                             textAlign = TextAlign.Center,
                         )
+                        if (admin) {
+                            PrimaryButton(
+                                text = stringResource(Res.string.btn_add_shop),
+                                onClick = { vm.openAddShop() },
+                                enabled = !state.shopBusy,
+                                minHeight = 48.dp,
+                            )
+                        }
                     }
                 }
             }
             else -> {
                 AppCard(radius = 20.dp, contentPadding = 0.dp) {
-                    Column {
+                    Column(modifier = Modifier.animateContentSize(tween(220))) {
                         state.shops.forEachIndexed { index, shop ->
-                            ShopRow(shop, state, vm)
+                            AnimatedListRow(itemKey = shop.id) {
+                                ShopRow(shop, state, vm)
+                            }
                             if (index < state.shops.lastIndex) {
                                 Hairline(Modifier.padding(horizontal = 14.dp))
                             }
                         }
                     }
                 }
+                if (admin) {
+                    PrimaryButton(
+                        text = stringResource(Res.string.btn_add_shop),
+                        onClick = { vm.openAddShop() },
+                        enabled = !state.shopBusy,
+                    )
+                }
             }
-        }
-        if (admin) {
-            PrimaryButton(
-                text = stringResource(Res.string.btn_add_shop),
-                onClick = { vm.openAddShop() },
-                enabled = !state.shopBusy,
-            )
         }
     }
 }
@@ -2434,13 +2610,19 @@ private fun SettingsScreen(state: FamilyUiState, vm: FamilyViewModel) {
 
 @Composable
 private fun LanguageOption(label: String, selected: Boolean, busy: Boolean, onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val haptics = LocalHapticFeedback.current
     Surface(
-        onClick = onClick,
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
         enabled = !busy,
         shape = RoundedCornerShape(14.dp),
         color = if (selected) BrandEmerald50 else SurfaceCard,
         border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) BrandEmerald700 else BorderSubtle),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().pressScale(interactionSource, enabled = !busy),
+        interactionSource = interactionSource,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),

@@ -152,7 +152,7 @@
     <!-- Family mode -->
     <string name="family_requests_tab">अनुरोध</string>
     <string name="family_family_tab">परिवार</string>
-    <string name="no_requests">अभी कोई भुगतान अनुरोध नहीं है।</string>
+    <string name="no_requests">अभी आपके लिए कुछ भी बाकी नहीं है</string>
     <string name="refresh">ताज़ा करें</string>
     <string name="status_pending">मंज़ूरी का इंतज़ार</string>
     <string name="status_approving">भुगतान हो रहा है</string>
@@ -357,7 +357,7 @@
     <string name="shops_family_title">सहेजी गई दुकानें</string>
     <string name="shops_family_subtitle">जिन दुकानों पर माँ एक टैप में भुगतान कर सकती हैं।</string>
     <string name="shops_for">%1$s के लिए</string>
-    <string name="shops_empty_family">अभी कोई दुकान सहेजी नहीं गई है। नियमित दुकान जोड़ें ताकि माँ बिना स्कैन किए भुगतान कर सकें।</string>
+    <string name="shops_empty_family">नियमित दुकान जोड़ें ताकि माँ बिना स्कैन किए भुगतान कर सकें।</string>
     <string name="btn_add_shop">दुकान जोड़ें</string>
     <string name="shops_add_title">दुकान जोड़ें</string>
     <string name="shops_edit_title">दुकान बदलें</string>
@@ -430,4 +430,17 @@
     <string name="settings_about_help">संस्करण %1$s। परिवारपे कभी पैसा, UPI PIN या बैंक खाते नहीं संभालता। भुगतान हमेशा आपके UPI ऐप में होता है।</string>
     <string name="settings_language_saved">भाषा बदल गई</string>
     <string name="settings_saved">सहेजा गया</string>
+
+    <!-- UI polish pass -->
+    <string name="time_today">आज</string>
+    <string name="time_yesterday">कल</string>
+    <string name="family_header_title">%1$s परिवार</string>
+    <string name="family_rules_code_word_add">परिवार का गुप्त शब्द जोड़ें</string>
+    <string name="family_rules_code_word_add_help">सिर्फ़ आपका परिवार जानने वाला गुप्त शब्द, ताकि कोई कॉलर परिवार का होने का दावा न कर सके।</string>
+    <string name="role_parent_label">माता-पिता</string>
+    <string name="btn_invite">आमंत्रित करें</string>
+    <string name="invite_choose_label">किसे आमंत्रित करना है चुनें</string>
+    <string name="maa_paid_spoken_short">भुगतान हो गया</string>
+    <string name="maa_not_paid_spoken_short">भुगतान नहीं हुआ</string>
+    <string name="maa_waiting_do_not_pay">जब तक यह पूरा न हो, दोबारा भुगतान न करें।</string>
 </resources>

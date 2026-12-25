@@ -131,6 +131,18 @@ interface PlatformServices {
     /** Today's localized weekday + date for the Maa home greeting. */
     fun todayLabel(): String = ""
 
+    /** Short wall-clock time for recent request rows (e.g. 2:14 pm). */
+    fun formatClockTime(isoTimestamp: String): String = formatTime(isoTimestamp)
+
+    /** True when the system asks apps to remove animations. */
+    fun reduceMotion(): Boolean = false
+
+    /** 0 when [isoTimestamp] is today, 1 when yesterday (local time), else null. */
+    fun dayOffsetFromToday(isoTimestamp: String): Int? = null
+
+    /** Short vibration + outcome sound for Paid / Not paid results. */
+    fun resultFeedback(paid: Boolean) {}
+
     /** Android uploads the FCM registration token when signed in; no-op elsewhere. */
     fun syncPushToken() {}
 

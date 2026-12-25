@@ -12,6 +12,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +52,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -383,6 +386,7 @@ fun LanguageToggle(selected: String, onSelect: (String) -> Unit, modifier: Modif
         "hi" to stringResource(Res.string.language_hindi),
         "kn" to stringResource(Res.string.language_kannada),
     )
+    val haptics = LocalHapticFeedback.current
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = stringResource(Res.string.language_label),
@@ -401,13 +405,21 @@ fun LanguageToggle(selected: String, onSelect: (String) -> Unit, modifier: Modif
             ) {
                 for ((tag, label) in options) {
                     val isSelected = selected.startsWith(tag)
+                    val interactionSource = remember(tag) { MutableInteractionSource() }
                     Surface(
-                        onClick = { onSelect(tag) },
-                        modifier = Modifier.weight(1f).heightIn(min = 46.dp),
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelect(tag)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 46.dp)
+                            .pressScale(interactionSource),
                         shape = RoundedCornerShape(12.dp),
                         color = if (isSelected) SurfaceCard else Color.Transparent,
                         border = if (isSelected) BorderStroke(1.dp, BrandEmerald100) else null,
                         shadowElevation = 0.dp,
+                        interactionSource = interactionSource,
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(

@@ -3,6 +3,7 @@
 package com.parivaarpay.composeapp.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -11,11 +12,12 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,8 +70,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -95,6 +99,7 @@ import com.parivaarpay.composeapp.theme.BrandNavyDeep
 import com.parivaarpay.composeapp.theme.InfoBlueBg
 import com.parivaarpay.composeapp.theme.InfoBlueBorder
 import com.parivaarpay.composeapp.theme.InfoBlueText
+import com.parivaarpay.composeapp.theme.LocalReduceMotion
 import com.parivaarpay.composeapp.theme.MaaTheme
 import com.parivaarpay.composeapp.theme.ParivaarType
 import com.parivaarpay.composeapp.theme.RiskGreenBg
@@ -132,16 +137,25 @@ private fun maaRoute(screen: MaaScreen): String = when (screen) {
     is MaaScreen.Settings -> "settings"
 }
 
+private fun maaDepth(screen: MaaScreen): Int = when (screen) {
+    MaaScreen.Loading, is MaaScreen.Home -> 0
+    is MaaScreen.PinGate -> 2
+    else -> 1
+}
+
 @Composable
 fun MaaModeRoot(vm: MaaViewModel) {
     val state by vm.state.collectAsState()
+    val reduceMotion = LocalReduceMotion.current
     ApplyStatusBarAppearance(darkChrome = false)
     MaaTheme {
         AnimatedContent(
             targetState = state.screen,
             transitionSpec = {
-                (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 26 })
-                    .togetherWith(fadeOut(tween(130)))
+                screenTransitionSpec(
+                    forward = maaDepth(targetState) >= maaDepth(initialState),
+                    reduceMotion = reduceMotion,
+                )
             },
             contentKey = { maaRoute(it) },
             label = "maaScreen",
@@ -276,6 +290,8 @@ private fun MaaHomeScreen(state: MaaUiState, screen: MaaScreen.Home, vm: MaaView
     val callLabel = stringResource(Res.string.maa_call_admin, adminName.ifBlank { adminFallback })
     val today = vm.todayLabel()
     var showProof by remember { mutableStateOf(false) }
+    val scanInteraction = remember { MutableInteractionSource() }
+    val haptics = LocalHapticFeedback.current
 
     Column(modifier = Modifier.fillMaxSize().background(SurfaceCanvas).systemBarsPadding()) {
         BrandHeader(
@@ -292,8 +308,24 @@ private fun MaaHomeScreen(state: MaaUiState, screen: MaaScreen.Home, vm: MaaView
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(text = greeting, style = brandStyle(ParivaarType.MaaDisplayTitle), color = TextPrimary)
-                if (today.isNotBlank()) Text(text = today, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                Text(
+                    text = greeting,
+                    style = brandStyle(
+                        TextStyle(
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 30.sp,
+                        ),
+                    ),
+                    color = TextPrimary,
+                )
+                if (today.isNotBlank()) {
+                    Text(
+                        text = today,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 18.sp, lineHeight = 24.sp),
+                        color = TextSecondary,
+                    )
+                }
             }
             ErrorBanner(state.loadErrorCode)
 
@@ -309,40 +341,54 @@ private fun MaaHomeScreen(state: MaaUiState, screen: MaaScreen.Home, vm: MaaView
             // Hero CTA: Scan and Pay
             Surface(
                 onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     vm.speak(scanLabel)
                     vm.scanQr()
                 },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 172.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 200.dp)
+                    .pressScale(scanInteraction),
                 shape = RoundedCornerShape(CardRadius),
                 color = BrandEmerald700,
                 contentColor = Color.White,
                 shadowElevation = 0.dp,
+                interactionSource = scanInteraction,
             ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 22.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Surface(
                             shape = CircleShape,
                             color = Color.White.copy(alpha = 0.16f),
                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.26f)),
-                            modifier = Modifier.size(60.dp),
+                            modifier = Modifier.size(48.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                QrGlyph(tint = Color.White, modifier = Modifier.size(32.dp))
+                                QrGlyph(tint = Color.White, modifier = Modifier.size(24.dp))
                             }
                         }
                         Text(
                             text = scanLabel,
-                            style = brandStyle(ParivaarType.MaaDisplayTitle),
+                            style = brandStyle(
+                                TextStyle(
+                                    fontSize = 26.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    lineHeight = 32.sp,
+                                ),
+                            ),
                             color = Color.White,
                             textAlign = TextAlign.Center,
                         )
                         Text(
                             text = scanSubtitle,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 18.sp, lineHeight = 24.sp),
                             color = Color.White.copy(alpha = 0.86f),
                             textAlign = TextAlign.Center,
                         )
@@ -358,7 +404,7 @@ private fun MaaHomeScreen(state: MaaUiState, screen: MaaScreen.Home, vm: MaaView
                 HomeActionCard(
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     onClick = { vm.openShops() },
-                    icon = { StorefrontGlyph(tint = BrandEmerald700, modifier = Modifier.size(24.dp)) },
+                    icon = { StorefrontGlyph(tint = BrandEmerald700, modifier = Modifier.size(20.dp)) },
                     iconBackground = BrandEmerald50,
                     label = stringResource(Res.string.maa_my_shops),
                 )
@@ -370,7 +416,7 @@ private fun MaaHomeScreen(state: MaaUiState, screen: MaaScreen.Home, vm: MaaView
                             Icons.Filled.Call,
                             contentDescription = null,
                             tint = InfoBlueText,
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                     },
                     iconBackground = InfoBlueBg,
@@ -396,7 +442,7 @@ private fun MaaHomeScreen(state: MaaUiState, screen: MaaScreen.Home, vm: MaaView
                     )
                     Text(
                         text = stringResource(Res.string.maa_home_tip),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 18.sp, lineHeight = 24.sp),
                         color = BrandEmerald900.copy(alpha = 0.86f),
                         modifier = Modifier.weight(1f),
                     )
@@ -496,31 +542,26 @@ private fun HomeActionCard(
 ) {
     AppCard(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.heightIn(min = 64.dp),
         radius = CardRadius,
-        contentPadding = 14.dp,
+        contentPadding = 12.dp,
     ) {
-        Column(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Start,
-            ) {
-                Surface(shape = CircleShape, color = iconBackground, modifier = Modifier.size(46.dp)) {
-                    Box(contentAlignment = Alignment.Center) { icon() }
-                }
-
+            Surface(shape = CircleShape, color = iconBackground, modifier = Modifier.size(38.dp)) {
+                Box(contentAlignment = Alignment.Center) { icon() }
             }
             Text(
                 text = label,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, lineHeight = 26.sp),
                 color = TextPrimary,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
         }
     }
@@ -943,15 +984,17 @@ private fun KeypadKey(
     content: @Composable () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         onClick = {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onClick()
         },
-        modifier = modifier.height(54.dp),
+        modifier = modifier.height(54.dp).pressScale(interactionSource),
         shape = RoundedCornerShape(16.dp),
         color = containerColor,
         border = BorderStroke(1.dp, BorderSubtle),
+        interactionSource = interactionSource,
     ) {
         Box(contentAlignment = Alignment.Center) { content() }
     }
@@ -995,6 +1038,7 @@ private fun MaaWaitingScreen(state: MaaUiState, screen: MaaScreen.Waiting, vm: M
     }
     val adminLabel = stringResource(Res.string.maa_call_admin, adminName.ifBlank { stringResource(Res.string.role_admin_label) })
     val showCancel = request?.status == RequestStatuses.PENDING || screen.queued
+    val reduceMotion = LocalReduceMotion.current
 
     Column(
         modifier = Modifier
@@ -1048,10 +1092,23 @@ private fun MaaWaitingScreen(state: MaaUiState, screen: MaaScreen.Waiting, vm: M
                     }
                 }
             }
+            Crossfade(
+                targetState = detail,
+                animationSpec = tween(durationMillis = if (reduceMotion) 0 else 400),
+                label = "waitingDetail",
+            ) { currentDetail ->
+                Text(
+                    text = currentDetail,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = TextSecondary,
+                    textAlign = TextAlign.Center,
+                )
+            }
             Text(
-                text = detail,
+                text = stringResource(Res.string.maa_waiting_do_not_pay),
                 style = MaterialTheme.typography.bodyLarge,
-                color = TextSecondary,
+                color = RiskRedText,
+                fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
             )
             if (!screen.queued) {
@@ -1097,24 +1154,28 @@ private fun MaaWaitingScreen(state: MaaUiState, screen: MaaScreen.Waiting, vm: M
     }
 }
 
-/** Gentle concentric pulse around a shield; no anxious spinner. */
+/** Gentle concentric rings with a slow subtle pulse on the shield icon only. */
 @Composable
 private fun BreathingShield() {
-    val transition = rememberInfiniteTransition(label = "breathingShield")
-    val pulse by transition.animateFloat(
-        initialValue = 0.86f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "pulse",
-    )
+    val pulse = if (LocalReduceMotion.current) {
+        1f
+    } else {
+        val transition = rememberInfiniteTransition(label = "breathingShield")
+        transition.animateFloat(
+            initialValue = 0.86f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "pulse",
+        ).value
+    }
     Box(modifier = Modifier.size(104.dp), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val maxR = size.minDimension / 2f
-            drawCircle(color = BrandEmerald600.copy(alpha = 0.08f), radius = maxR * pulse)
-            drawCircle(color = BrandEmerald600.copy(alpha = 0.14f), radius = maxR * 0.78f * pulse)
+            drawCircle(color = BrandEmerald600.copy(alpha = 0.08f), radius = maxR)
+            drawCircle(color = BrandEmerald600.copy(alpha = 0.14f), radius = maxR * 0.78f)
             drawCircle(color = BrandEmerald50, radius = maxR * 0.54f)
             drawCircle(
                 color = BrandEmerald100,
@@ -1125,7 +1186,14 @@ private fun BreathingShield() {
         ShieldGlyph(
             tint = BrandEmerald700,
             check = true,
-            modifier = Modifier.size(38.dp),
+            modifier = Modifier
+                .size(38.dp)
+                .graphicsLayer {
+                    alpha = 0.72f + 0.28f * pulse
+                    val scale = 0.95f + 0.05f * pulse
+                    scaleX = scale
+                    scaleY = scale
+                },
         )
     }
 }
@@ -1244,8 +1312,11 @@ private fun MaaSafetyWarningScreen(screen: MaaScreen.SafetyWarning, vm: MaaViewM
 @Composable
 private fun MaaPaidScreen(state: MaaUiState, vm: MaaViewModel) {
     val request = state.activeRequest
-    val spoken = stringResource(Res.string.maa_paid_spoken)
-    LaunchedEffect(request?.id) { vm.speak(spoken) }
+    val spoken = stringResource(Res.string.maa_paid_spoken_short)
+    LaunchedEffect(request?.id) {
+        vm.resultFeedback(paid = true)
+        vm.speak(spoken)
+    }
     val approver = vm.memberName(request?.decidedBy)
     val requester = vm.memberName(request?.requesterId)
     val paidBy = paidByDetail(approver, requester)
@@ -1373,9 +1444,9 @@ private fun MaaPaidScreen(state: MaaUiState, vm: MaaViewModel) {
                             modifier = Modifier.weight(1f),
                             minHeight = 52.dp,
                         )
-                        PrimaryButton(
+                        SecondaryButton(
                             text = stringResource(Res.string.maa_paid_share_receipt),
-                            onClick = { vm.sharePaidReceipt(request ?: return@PrimaryButton) },
+                            onClick = { vm.sharePaidReceipt(request ?: return@SecondaryButton) },
                             modifier = Modifier.weight(1f),
                             minHeight = 52.dp,
                         )
@@ -1431,8 +1502,11 @@ private fun MaaNotPaidScreen(screen: MaaScreen.NotPaid, vm: MaaViewModel) {
         RequestStatuses.CANCELLED -> stringResource(Res.string.maa_not_paid_cancelled)
         else -> stringResource(Res.string.maa_not_paid_failed)
     }
-    val spoken = stringResource(Res.string.maa_not_paid_spoken)
-    LaunchedEffect(screen.status) { vm.speak(spoken) }
+    val spoken = stringResource(Res.string.maa_not_paid_spoken_short)
+    LaunchedEffect(screen.status) {
+        vm.resultFeedback(paid = false)
+        vm.speak(spoken)
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()

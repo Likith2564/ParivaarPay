@@ -163,6 +163,13 @@ fun roleLabel(role: String): String = when (role) {
     else -> role
 }
 
+/** Role label used in the family member list: the protected elder is "Parent", not "Maa" again. */
+@Composable
+fun memberRoleLabel(role: String): String = when (role) {
+    Roles.PROTECTED -> stringResource(Res.string.role_parent_label)
+    else -> roleLabel(role)
+}
+
 @Composable
 fun memberStatusLabel(status: String): String = when (status) {
     MemberStatuses.PENDING_CONFIRMATION -> stringResource(Res.string.member_pending_chip)
